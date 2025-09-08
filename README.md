@@ -19,6 +19,6 @@ node server.js
 Server runs at: http://localhost:5000
 
 Run the frontend
-cd ../app
+cd client
 npm start
 Frontend runs at: http://localhost:3000
