@@ -1,0 +1,85 @@
+.checkbox-group {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+}
+
+.form-checkbox {
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  border: 1px solid #666;
+  background: #fff;
+  cursor: pointer;
+  appearance: none;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.form-checkbox:checked {
+  background: #4318D1;
+  border-color: #4318D1;
+}
+
+.form-checkbox:checked::after {
+  content: '✓';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.form-checkbox:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(67, 24, 209, 0.1);
+}
+
+.checkbox-label {
+  color: #374151;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .checkbox-label {
+    font-size: 15px;
+  }
+  
+  .form-checkbox {
+    width: 15px;
+    height: 15px;
+  }
+  
+  .form-checkbox:checked::after {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 480px) {
+  .checkbox-label {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  
+  .form-checkbox {
+    width: 14px;
+    height: 14px;
+  }
+  
+  .form-checkbox:checked::after {
+    font-size: 10px;
+  }
+  
+  .checkbox-group {
+    gap: 8px;
+  }
+}

@@ -1,0 +1,299 @@
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  z-index: 1000;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.create-listing-modal {
+  display: flex;
+  width: 100%;
+  max-width: 50%;
+  max-height: calc(100vh - 40px);
+  margin: auto;
+  overflow-y: auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+
+.listing-form {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+  padding: 17px 43px;
+  box-sizing: border-box;
+}
+
+.form-header {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.form-title {
+  color: #1E293B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 32px;
+  margin: 0;
+}
+
+.form-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+  width: 100%;
+}
+
+.image-upload-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.upload-area {
+  display: flex;
+  width: 100%;
+  min-height: 156px;
+  padding: 15px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 8px;
+  border: 2px dashed #E2E8F0;
+  background: #F8FAFC;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+}
+
+.upload-area:hover {
+  border-color: #4318D1;
+  background: #F0F9FF;
+}
+
+.hidden-input {
+  display: none;
+}
+
+.upload-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: center;
+  width: 100%;
+}
+
+.upload-label svg {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.upload-text {
+  color: #64748B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.upload-hint {
+  color: #94A3B8;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.uploaded-images {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uploaded-image {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 14px;
+  color: #1E293B;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+}
+
+.cancel-btn,
+.create-btn {
+  flex: 1;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .modal-overlay {
+    padding: 10px;
+  }
+  
+  .create-listing-modal {
+    max-width: 100%;
+    max-height: 95vh;
+  }
+  
+  .listing-form {
+    padding: 16px 24px;
+    gap: 20px;
+  }
+  
+  .form-title {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  
+  .form-content {
+    gap: 20px;
+  }
+  
+  .upload-area {
+    min-height: 120px;
+    padding: 12px;
+  }
+  
+  .upload-label svg {
+    width: 40px;
+    height: 40px;
+  }
+  
+  .upload-text {
+    font-size: 14px;
+  }
+  
+  .upload-hint {
+    font-size: 11px;
+  }
+  
+  .form-actions {
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .cancel-btn,
+  .create-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .modal-overlay {
+    padding: 8px;
+  }
+  
+  .listing-form {
+    padding: 12px 16px;
+    gap: 16px;
+  }
+  
+  .form-title {
+    font-size: 18px;
+    line-height: 24px;
+  }
+  
+  .form-content {
+    gap: 16px;
+  }
+  
+  .upload-area {
+    min-height: 100px;
+    padding: 10px;
+  }
+  
+  .upload-label svg {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .upload-text {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  
+  .upload-hint {
+    font-size: 10px;
+    line-height: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .modal-overlay {
+    padding: 4px;
+  }
+  
+  .create-listing-modal {
+    border-radius: 8px;
+  }
+  
+  .listing-form {
+    padding: 12px;
+    gap: 12px;
+  }
+  
+  .form-title {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  
+  .form-content {
+    gap: 12px;
+  }
+  
+  .upload-area {
+    min-height: 80px;
+    padding: 8px;
+  }
+  
+  .upload-label {
+    gap: 4px;
+  }
+  
+  .upload-label svg {
+    width: 28px;
+    height: 28px;
+  }
+  
+  .upload-text {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  
+  .uploaded-image {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import './LoginPage.css';
+import '../styles/LoginPage.css';
 
 const LoginPage = ({ onLogin }) => {
   const [email, setEmail] = useState('');
@@ -31,7 +31,7 @@ const LoginPage = ({ onLogin }) => {
       {/* Left Side - Branding */}
       <div className="branding-section">
         <div className="branding-content">
-          <h1 className="brand-title">Welcome to EcoShare</h1>
+          <h1 className="brand-title">Welcome to ClearOut</h1>
           <p className="brand-description">
             Join our community of eco-conscious neighbors sharing resources and reducing waste together.
           </p>

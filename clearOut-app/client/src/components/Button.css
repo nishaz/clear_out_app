@@ -1,0 +1,179 @@
+.btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  border-radius: 8px;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-weight: 500;
+  line-height: 24px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  outline: none;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.btn:disabled,
+.btn.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Button variants */
+.btn-primary {
+  background: #4318D1;
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #3514B8;
+}
+
+.btn-secondary {
+  background: #fff;
+  color: #374151;
+  border: 1px solid #E2E8F0;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: #4318D1;
+  color: #4318D1;
+}
+
+.btn-success {
+  background: #10B981;
+  color: #fff;
+}
+
+.btn-success:hover:not(:disabled) {
+  background: #059669;
+}
+
+.btn-danger {
+  background: #EF4444;
+  color: #fff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #DC2626;
+}
+
+.btn-gray {
+  background: #64748B;
+  color: #fff;
+}
+
+.btn-gray:hover:not(:disabled) {
+  background: #475569;
+}
+
+.btn-cancel {
+  background: #FFF9F9;
+  color: #374151;
+}
+
+.btn-cancel:hover:not(:disabled) {
+  background: #F1F5F9;
+}
+
+/* Button sizes */
+.btn-small {
+  padding: 6px 16px;
+  font-size: 14px;
+  min-height: 32px;
+}
+
+.btn-medium {
+  padding: 9px 27px;
+  font-size: 16px;
+  min-height: 42px;
+}
+
+.btn-large {
+  padding: 13px 28px;
+  font-size: 16px;
+  min-height: 50px;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+/* Button width variants */
+.btn-width-auto {
+  width: auto;
+}
+
+.btn-width-full {
+  width: 100%;
+}
+
+.btn-width-fit {
+  width: fit-content;
+}
+
+.btn-width-flex {
+  flex: 1;
+}
+
+/* Cart button specific styles */
+.cart-btn-wrapper {
+  position: relative;
+}
+
+.cart-btn-wrapper .cart-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #EF4444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cart-btn-wrapper .cart-badge span {
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .btn-medium {
+    padding: 8px 20px;
+    font-size: 14px;
+    min-height: 38px;
+  }
+  
+  .btn-large {
+    padding: 10px 24px;
+    font-size: 15px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .btn-small {
+    padding: 6px 12px;
+    font-size: 13px;
+    min-height: 30px;
+  }
+  
+  .btn-medium {
+    padding: 8px 16px;
+    font-size: 14px;
+    min-height: 36px;
+  }
+  
+  .btn-large {
+    padding: 10px 20px;
+    font-size: 14px;
+    min-height: 40px;
+  }
+}

@@ -1,0 +1,345 @@
+.recycling-stats {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #fff;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.10), 0 1px 2px 0 rgba(0, 0, 0, 0.10);
+  overflow: hidden;
+}
+
+.recycling-stats .section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 25px 25px 0 25px;
+  margin-bottom: 24px;
+}
+
+.recycling-stats .section-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stats-icon {
+  background: #10B981;
+}
+
+.recycling-stats .section-title {
+  color: #1E293B;
+  font-family: 'Inter', -apple-system, 'Roboto', 'Helvetica', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 30px;
+  margin: 0;
+}
+
+.recycling-stats .view-toggles {
+  display: flex;
+  gap: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #F1F5F9;
+}
+
+.recycling-stats .toggle-btn {
+  height: 29px;
+  padding: 3px 15px;
+  background: #F1F5F9;
+  border: none;
+  color: #64748B;
+  font-family: 'Inter', -apple-system, 'Roboto', 'Helvetica', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 21px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  border-radius: 0;
+}
+
+.recycling-stats .toggle-btn:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.recycling-stats .toggle-btn:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.recycling-stats .toggle-btn-active {
+  background: #4318D1;
+  color: #fff;
+}
+
+.recycling-stats .toggle-btn:hover:not(.toggle-btn-active) {
+  background: #E2E8F0;
+}
+
+.stats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 0 25px;
+  margin-bottom: 32px;
+}
+
+.stat-item {
+  display: flex;
+  padding: 12px 9px;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 8px;
+  background: #F8FAFC;
+  transition: background-color 0.2s ease;
+}
+
+.stat-item:hover {
+  background: #F1F5F9;
+}
+
+.stat-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stat-icon {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.stat-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-category {
+  color: #1E293B;
+  font-family: 'Inter', -apple-system, 'Roboto', 'Helvetica', sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  margin: 0;
+}
+
+.stat-items {
+  color: #64748B;
+  font-family: 'Inter', -apple-system, 'Roboto', 'Helvetica', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  margin: 0;
+}
+
+.stat-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 111px;
+}
+
+.progress-bar {
+  width: 71px;
+  height: 8px;
+  border-radius: 100px;
+  background: #E2E8F0;
+  overflow: hidden;
+  position: relative;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 100px;
+  transition: width 0.3s ease;
+}
+
+.stat-percentage {
+  color: #1E293B;
+  font-family: 'Inter', -apple-system, 'Roboto', 'Helvetica', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 21px;
+  min-width: 35px;
+  text-align: right;
+}
+
+.detailed-analytics-btn {
+  margin: 0 25px 25px 25px;
+  padding: 12px 24px;
+  background: #4318D1;
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-family: 'Inter', -apple-system, 'Roboto', 'Helvetica', sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  text-align: center;
+}
+
+.detailed-analytics-btn:hover {
+  background: #3514B8;
+}
+
+/* Responsive Design */
+@media (max-width: 1024px) {
+  .recycling-stats {
+    max-width: 100%;
+  }
+  
+  .recycling-stats .section-header {
+    padding: 20px 20px 0 20px;
+  }
+  
+  .stats-list {
+    padding: 0 20px;
+  }
+  
+  .detailed-analytics-btn {
+    margin: 0 20px 20px 20px;
+  }
+}
+
+@media (max-width: 768px) {
+  .recycling-stats .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 16px 0 16px;
+  }
+  
+  .recycling-stats .view-toggles {
+    align-self: flex-end;
+  }
+  
+  .recycling-stats .section-title {
+    font-size: 18px;
+  }
+  
+  .stats-list {
+    padding: 0 16px;
+  }
+  
+  .detailed-analytics-btn {
+    margin: 0 16px 16px 16px;
+  }
+  
+  .stat-item {
+    padding: 10px 8px;
+  }
+  
+  .stat-category {
+    font-size: 15px;
+  }
+  
+  .stat-items {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 640px) {
+  .recycling-stats .section-header {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 12px 0 12px;
+  }
+  
+  .recycling-stats .view-toggles {
+    align-self: auto;
+  }
+  
+  .recycling-stats .toggle-btn {
+    padding: 2px 12px;
+    font-size: 13px;
+    height: 26px;
+  }
+  
+  .stats-list {
+    padding: 0 12px;
+    gap: 10px;
+  }
+  
+  .detailed-analytics-btn {
+    margin: 0 12px 12px 12px;
+    padding: 10px 20px;
+    font-size: 15px;
+  }
+  
+  .stat-item {
+    padding: 8px 6px;
+  }
+  
+  .stat-icon {
+    width: 28px;
+    height: 28px;
+  }
+  
+  .progress-bar {
+    width: 60px;
+    height: 6px;
+  }
+  
+  .stat-right {
+    min-width: 100px;
+    gap: 4px;
+  }
+  
+  .stat-percentage {
+    font-size: 13px;
+    min-width: 30px;
+  }
+}
+
+@media (max-width: 480px) {
+  .recycling-stats .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .recycling-stats .view-toggles {
+    align-self: stretch;
+    justify-content: center;
+  }
+  
+  .recycling-stats .toggle-btn {
+    flex: 1;
+    min-width: 80px;
+  }
+  
+  .recycling-stats .section-title {
+    font-size: 16px;
+  }
+  
+  .stat-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 8px;
+  }
+  
+  .stat-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  
+  .progress-bar {
+    flex: 1;
+    max-width: 150px;
+  }
+  
+  .detailed-analytics-btn {
+    font-size: 14px;
+  }
+}
