@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import LoginPage from './pages/LoginPage';
 import Dashboard from './pages/Dashboard';
 import Marketplace from './pages/Marketplace';
@@ -8,6 +8,8 @@ import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import CreateListing from './pages/CreateListing';
 import CreateBroadcast from './pages/CreateBroadcast';
+import ProtectedRoute from './components/protectedRoute';
+import { authService } from './services/authService';
 import './App.css';
 
 function App() {
@@ -18,6 +20,29 @@ function App() {
   const [checkoutData, setCheckoutData] = useState(null);
   const [showCreateListing, setShowCreateListing] = useState(false);
   const [showCreateBroadcast, setShowCreateBroadcast] = useState(false);
+  const [loading, setLoading] = useState(true); 
+
+  //Check if user is already logged in on app start
+  useEffect(() => {
+    checkExistingAuth();
+  }, []);
+
+  const checkExistingAuth = async () => {
+    const token = localStorage.getItem('supabase_token');
+    const storedUser = localStorage.getItem('user');
+    
+    if (token && storedUser) {
+      try {
+        const { user: currentUser } = await authService.getCurrentUser(token);
+        setUser(currentUser);
+        setIsLoggedIn(true);
+      } catch (error) {
+        // Invalid token, clear storage
+        authService.logout();
+      }
+    }
+    setLoading(false);
+  };
 
   const handleLogin = (userData) => {
     setIsLoggedIn(true);
@@ -25,7 +50,14 @@ function App() {
     setCurrentPage('home');
   };
 
+  const handleRegister = (userData) => {
+    setIsLoggedIn(true);
+    setUser(userData);
+    setCurrentPage('home');
+  };
+
   const handleLogout = () => {
+    authService.logout();
     setIsLoggedIn(false);
     setUser(null);
     setCurrentPage('home');
@@ -44,6 +76,7 @@ function App() {
     }
   };
 
+  // Handle pop ups
   const handleShowCreateListing = () => {
     setShowCreateListing(true);
   };
@@ -72,6 +105,7 @@ function App() {
     setShowCreateBroadcast(false);
   };
 
+  // Routing pages- Decide what to show
   const renderCurrentPage = () => {
     switch(currentPage) {
       case 'marketplace':
@@ -114,6 +148,14 @@ function App() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="loading-container">
+        <div>Loading...</div>
+      </div>
+    );
+  }
+
   return (
     <div className="App">
       {isLoggedIn ? (
@@ -133,7 +175,8 @@ function App() {
           )}
         </>
       ) : (
-        <LoginPage onLogin={handleLogin} />
+        <LoginPage onLogin={handleLogin} onRegister={handleRegister} />
+
       )}
     </div>
   );

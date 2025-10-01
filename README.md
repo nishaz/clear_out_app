@@ -14,11 +14,11 @@ Database: Supabase (PostgreSQL + Auth + API)
 Other Tools: dotenv for environment variables, CORS for cross-origin support
 
 Run the backend server
-cd server
+cd clearOut-app/server
 node server.js
 Server runs at: http://localhost:5000
 
 Run the frontend
-cd client
+cd clearOut-app/client
 npm start
 Frontend runs at: http://localhost:3000

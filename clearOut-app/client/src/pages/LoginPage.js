@@ -1,29 +1,128 @@
-import React, { useState } from 'react';
+import React, { use, useState } from 'react';
 import '../styles/LoginPage.css';
+import {authService} from '../services/authService';
 
-const LoginPage = ({ onLogin }) => {
+const LoginPage = ({ onLogin, onRegister }) => {
+  //Login states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+   // Registration states
+  const [regName, setRegName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [regAddress, setRegAddress] = useState('');
+  const [regShowPassword, setRegShowPassword] = useState(false);
+  
+  // Toggle state
+  const [isRegisterMode, setIsRegisterMode] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  // Handle login
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
+    setError('');
+    setSuccess('');
     setIsLoading(true);
 
-    // Simulate login API call
-    setTimeout(() => {
-      if (email && password) {
-        // Mock successful login
-        const userData = {
-          email: email,
-          name: email.split('@')[0],
-          id: Date.now()
-        };
-        onLogin(userData);
-      }
+    try {
+    console.log('Attempting login with:', { email, password });
+    const result = await authService.login(email, password);
+    console.log('Login result:', result);
+    
+    // Store session and user data
+    if (result.session && result.session.access_token) {
+      localStorage.setItem('supabase_token', result.session.access_token);
+      console.log('Token stored:', result.session.access_token.substring(0, 20) + '...');
+    } else {
+      console.log('No session in login response');
+    }
+    
+    if (result.user) {
+      localStorage.setItem('user', JSON.stringify(result.user));
+      console.log('User stored:', result.user);
+      onLogin(result.user);
+    } else {
+      console.log('No user in login response');
+      setError('Login failed - no user data returned');
+    }
+    
+  } catch (error) {
+    console.log('Login error:', error.message);
+    setError(error.message);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+  // Handle registration
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    // All form validations
+    if (!regName.trim()) {
+      setError('Please enter your full name');
+      return;
+    }
+    if (!regEmail.includes('@')) {
+      setError('Please enter a valid email address');
+      return;
+    }
+    if (regPassword.length < 6) {
+      setError('Password must be at least 6 characters long');
+      return;
+    }
+    if (regPassword !== regConfirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const result = await authService.register(regEmail, regPassword, regName, regAddress);
+      console.log('Registration result:', result);
+    
+    if (result.user) {
+      console.log('User registered successfully:', result.user);
+      setSuccess('Registration successful! Please sign in with your new account.');
+      switchToLogin();
+      setIsRegisterMode(false); // Switch back to login form
+    } else {
+      setError('Registration failed - no user data returned');
+    }
+    
+    } catch (error) {
+      console.log('Registration error:', error);
+      setError(error.message);
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
+  };
+
+  // Clear form when switching modes
+  const switchToRegister = () => {
+    setIsRegisterMode(true);
+    setError('');
+    // Clear login fields
+    setEmail('');
+    setPassword('');
+  };
+  const switchToLogin = () => {
+    setIsRegisterMode(false);
+    setError('');
+    // Clear registration fields
+    setRegName('');
+    setRegEmail('');
+    setRegPassword('');
+    setRegConfirmPassword('');
+    setRegAddress('');
   };
 
   return (
@@ -93,69 +192,177 @@ const LoginPage = ({ onLogin }) => {
         </div>
       </div>
 
-      {/* Right Side - Login Form */}
+      {/* Right Side - Dynamic Form */}
       <div className="login-section">
-        <form className="login-form" onSubmit={handleSubmit}>
-          <div className="login-header-icon"></div>
-          
-          <div className="login-header">
-            <h2 className="login-title">Welcome Back</h2>
-            <p className="login-subtitle">Sign in to your account to continue</p>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="email">Email Address *</label>
-            <div className="input-wrapper">
-              <input
-                type="email"
-                id="email"
-                className="form-input"
-                placeholder="Enter your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
+        {isRegisterMode ? (
+          /* REGISTRATION FORM */
+          <form className="login-form" onSubmit={handleRegisterSubmit}>
+            <div className="login-header">
+              <h2 className="login-title">Create Account</h2>
+              <p className="login-subtitle">Join our community today</p>
             </div>
-          </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="password">Password *</label>
-            <div className="input-wrapper password-wrapper">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                id="password"
-                className="form-input"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label="Toggle password visibility"
-              >
+            {error && (
+              <div className="error-message" style={{color: 'red', padding: '10px', background: '#fee', border: '1px solid red', borderRadius: '4px', marginBottom: '15px'}}>
+                {error}
+              </div>
+            )}
+
+            <div className="form-group">
+              <label className="form-label">Full Name *</label>
+              <div className="input-wrapper">
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Enter your full name"
+                  value={regName}
+                  onChange={(e) => setRegName(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Email Address *</label>
+              <div className="input-wrapper">
+                <input
+                  type="email"
+                  className="form-input"
+                  placeholder="Enter your email"
+                  value={regEmail}
+                  onChange={(e) => setRegEmail(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Address *</label>
+              <div className="input-wrapper">
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Enter your address"
+                  value={regAddress}
+                  onChange={(e) => setRegAddress(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Password *</label>
+              <div className="input-wrapper password-wrapper">
+                <input
+                  type={regShowPassword ? 'text' : 'password'}
+                  className="form-input"
+                  placeholder="Enter your password"
+                  value={regPassword}
+                  onChange={(e) => setRegPassword(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Confirm Password *</label>
+              <div className="input-wrapper">
+                <input
+                  type="password"
+                  className="form-input"
+                  placeholder="Confirm your password"
+                  value={regConfirmPassword}
+                  onChange={(e) => setRegConfirmPassword(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <button type="submit" className="sign-in-btn" disabled={isLoading}>
+              {isLoading ? 'Creating Account...' : 'Create Account'}
+            </button>
+
+            <p className="signup-text">
+              Already have an account? 
+              <button type="button" onClick={switchToLogin} className="signup-link">
+                Sign in
+              </button>
+            </p>
+          </form>
+        ) : (
+          /* LOGIN FORM */
+          <form className="login-form" onSubmit={handleLoginSubmit}>
+            <div className="login-header">
+              <h2 className="login-title">Welcome Back</h2>
+              <p className="login-subtitle">Sign in to your account to continue</p>
+            </div>
+
+            {error && (
+              <div className="error-message" style={{color: 'red', padding: '10px', background: '#fee', border: '1px solid red', borderRadius: '4px', marginBottom: '15px'}}>
+                {error}
+              </div>
+            )}
+            {success && (
+              <div className="success-message" style={{color: 'green', padding: '10px', background: 'rgba(240, 255, 238, 1)', border: '1px solid green', borderRadius: '4px', marginBottom: '15px'}}>
+                {success}
+              </div>
+            )}
+
+            <div className="form-group">
+              <label className="form-label">Email Address *</label>
+              <div className="input-wrapper">
+                <input
+                  type="email"
+                  className="form-input"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Password *</label>
+              <div className="input-wrapper password-wrapper">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className="form-input"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label="Toggle password visibility"
+                >
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M1 10C1 10 4 4 10 4C16 4 19 10 19 10C19 10 16 16 10 16C4 16 1 10 1 10Z" stroke="black" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                   <path d="M10 13C11.6569 13 13 11.6569 13 10C13 8.34315 11.6569 7 10 7C8.34315 7 7 8.34315 7 10C7 11.6569 8.34315 13 10 13Z" stroke="black" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
-              </button>
+                </button>
+              </div>
             </div>
-          </div>
 
-          <button type="submit" className="sign-in-btn" disabled={isLoading}>
-            {isLoading ? 'Signing In...' : 'Sign In'}
-          </button>
+            <button type="submit" className="sign-in-btn" disabled={isLoading}>
+              {isLoading ? 'Signing In...' : 'Sign In'}
+            </button>
 
-          <a href="#" className="forgot-password">Forgot your password?</a>
-          
-          <div className="divider">or</div>
-          
-          <p className="signup-text">
-            Don't have an account? <a href="#" className="signup-link">Sign up</a>
-          </p>
-        </form>
+            <a href="#" className="forgot-password">Forgot your password?</a>
+            
+            <div className="divider">or</div>
+            
+            <p className="signup-text">
+              Don't have an account? 
+              <button type="button" onClick={switchToRegister} className="signup-link">
+                Sign up
+              </button>
+            </p>
+          </form>
+        )}
       </div>
     </div>
   );

@@ -1,27 +1,47 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import '../styles/Profile.css';
+import { authService } from '../services/authService';
 
 const Profile = ({ onLogout, onNavigate }) => {
   const [activeTab, setActiveTab] = useState('Profile');
   const [activeFilter, setActiveFilter] = useState('All');
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
   };
 
-  // Sample user data
-  const userData = {
-    name: 'John Doe',
-    email: 'john.doe@email.com',
-    initials: 'JD',
+    useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        const token = localStorage.getItem('supabase_token');
+        console.log("Fetched token:", token);
+        const currentUser = await authService.getCurrentUser(token);
+        setUser(currentUser.user);
+      } catch (error) {
+        console.error('Failed to fetch user:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, []);
+
+  const userData = user ? {
+    name: user.name || 'No name',
+    email: user.email || 'No email',
+    address: user.address || 'No address provided',
     stats: {
-      itemsPurchased: 12,
-      itemsListed: 8,
-      memberSince: 'Jan 2024'
+      itemsPurchased: user.myOrders ? user.myOrders.length : 0,
+      itemsListed: user.myListings ? user.myListings.length : 0,
+      eventsBroadcasted: user.myBroadcasts ? user.myBroadcasts.length : 0,
+      memberSince: user.created_at || 'Unknown'
     }
-  };
+  } : null;
 
   // Sample order history data
   const orderHistory = [
@@ -74,6 +94,14 @@ const Profile = ({ onLogout, onNavigate }) => {
     }
   };
 
+  // initalise states for page for data to be properly fetched before error
+  if (loading) {
+    return <div className="loading">Loading profile...</div>;
+  }
+  if (!user) {
+    return <div className="error">Failed to load user data</div>;
+  }
+
   return (
     <div className="profile-page">
       <Navigation activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} onNavigate={onNavigate} />
@@ -84,10 +112,10 @@ const Profile = ({ onLogout, onNavigate }) => {
           <div className="profile-sidebar">
             <div className="profile-info">
               <div className="profile-avatar">
-                <span className="profile-initials">{userData.initials}</span>
               </div>
               <h2 className="profile-name">{userData.name}</h2>
               <p className="profile-email">{userData.email}</p>
+              <p className="profile-email">{userData.address}</p>
               <Button variant="primary" className="edit-profile-btn">
                 Edit Profile
               </Button>
@@ -101,6 +129,10 @@ const Profile = ({ onLogout, onNavigate }) => {
                 <div className="stat-item">
                   <span className="stat-label">Items Listed</span>
                   <span className="stat-value">{userData.stats.itemsListed}</span>
+                </div>
+                <div className="stat-item">
+                  <span className="stat-label">Events Broadcasted</span>
+                  <span className="stat-value">{userData.stats.eventsBroadcasted}</span>
                 </div>
                 <div className="stat-item">
                   <span className="stat-label">Member Since</span>
