@@ -1,11 +1,10 @@
 ClearOut App
 
 ClearOut is a web application built with React (frontend), Express.js (backend), and Supabase (database).
-It provides user management functionality where data such as names and emails are stored in Supabase and fetched into the app.
 
 🚀 Tech Stack
 
-Frontend: React (Vite/CRA depending on setup)
+Frontend: React
 
 Backend: Node.js with Express
 
