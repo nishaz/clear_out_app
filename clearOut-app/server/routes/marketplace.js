@@ -35,39 +35,43 @@ const authenticateUser = async (req, res, next) => {
 // GET /marketplace/listings - Get all available listings
 router.get('/listings', async (req, res) => {
   try {
-    const { data, error } = await marketplaceService.getListings();
+    console.log('🔄 Querying listings from database...');
     
+    const { data, error } = await supabase
+      .from('listings')
+      .select('*')
+      .gt('quantity', 0)
+      .eq('status', 'active')
+      .order('created_at', { ascending: false });
+
     if (error) {
-      console.error('Error fetching listings:', error);
-      return res.status(500).json({ error: error.message });
+      console.log('Database error:', error);
+      throw error;
     }
 
+    console.log('Sending response with', data.length, 'listings');
     res.json({ listings: data });
+    
   } catch (error) {
-    console.error('Listings endpoint error:', error);
-    res.status(500).json({ error: 'Failed to fetch listings' });
+    console.log('Route error:', error);
+    res.status(500).json({ error: error.message });
   }
 });
 
 // GET /marketplace/listings/:id - Get single listing
 router.get('/listings/:id', async (req, res) => {
   try {
-    const { id } = req.params;
-    const { data, error } = await marketplaceService.getListingById(id);
-    
-    if (error) {
-      console.error('Error fetching listing:', error);
-      return res.status(500).json({ error: error.message });
-    }
+    const { data, error } = await supabase
+      .from('listings')
+      .select('*')
+      .eq('listingID', listingId)
+      .single();
 
-    if (!data) {
-      return res.status(404).json({ error: 'Listing not found' });
-    }
-
-    res.json({ listing: data });
+    if (error) throw error;
+    return { data, error: null };
   } catch (error) {
-    console.error('Listing detail endpoint error:', error);
-    res.status(500).json({ error: 'Failed to fetch listing' });
+    console.error('Error getting listing:', error);
+    return { data: null, error };
   }
 });
 

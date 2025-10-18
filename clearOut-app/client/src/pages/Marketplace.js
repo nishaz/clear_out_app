@@ -28,14 +28,20 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
     loadCartCount();
   }, []);
 
-  const loadListings = async () => {
-    try {
-      setLoading(true);
-      const response = await marketService.getListings();
-      setListings(response.listings || []);
+const loadListings = async () => {
+  try {
+    setLoading(true);
+    const response = await marketService.getListings();
+    
+    const listingsArray = response.listings || [];
+    
+    console.log('Listings array:', listingsArray);
+    setListings(listingsArray);
+    
     } catch (err) {
       console.error('Error loading listings:', err);
       setError(err.message);
+      setListings([]);
     } finally {
       setLoading(false);
     }
@@ -57,7 +63,7 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
   const categories = ['Electronics', 'Furniture', 'Clothing', 'Supplies', 'Music'];
   const locations = ['Downtown', 'Uptown', 'Midtown'];
 
-  const filteredListings = listings.filter(listing => {
+  const filteredListings = (listings || []).filter(listing => {
     const matchesSearch = listing.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                         listing.description.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = !selectedCategory || listing.category === selectedCategory;
