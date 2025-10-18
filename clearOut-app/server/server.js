@@ -30,7 +30,10 @@ const supabase = createClient(
 
 // Define routes for use
 const authRoutes = require('./routes/auth');
+const marketplaceRoutes = require('./routes/marketplace');
+
 app.use('/auth', authRoutes);
+app.use('/marketplace', marketplaceRoutes);
 
 // Get all users
 app.get('/users', async (req, res) => {

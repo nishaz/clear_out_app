@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import Dropdown from '../components/Dropdown';
 import Checkbox from '../components/Checkbox';
+import { marketService } from '../services/marketService';
 import '../styles/Marketplace.css';
 
 const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
@@ -12,104 +13,56 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
   const [selectedLocation, setSelectedLocation] = useState('');
   const [freeItemsOnly, setFreeItemsOnly] = useState(false);
   const [view, setView] = useState('all'); // all, my-listings
-  const [cartCount, setCartCount] = useState(1);
+  const [cartCount, setCartCount] = useState(0);
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
   };
 
-  const mockListings = [
-    {
-      id: 1,
-      title: 'MacBook Pro 16-inch',
-      price: 499,
-      isFree: false,
-      description: 'Excellent condition MacBook Pro with M2 chip, 16GB RAM, 512GB SSD. Perfect for professionals and creatives.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/cbd526c6b8e37375a46a04662fa2225aa1926e66?width=674',
-      category: 'Electronics',
-      location: 'Downtown'
-    },
-    {
-      id: 2,
-      title: 'Vintage Leather Sofa',
-      price: 80,
-      isFree: false,
-      description: 'Beautiful vintage leather sofa in great condition. Adds character to any living space.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/6307bd704c8cd6838c961b67371121f66f8bce4a?width=680',
-      category: 'Furniture',
-      location: 'Uptown'
-    },
-    {
-      id: 3,
-      title: 'Free Moving Boxes',
-      price: 0,
-      isFree: true,
-      description: 'Clean moving boxes available for pickup. Various sizes included.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/f1bb72d4c8a087aaf0326ea5c37bfd41563cb7ba?width=680',
-      category: 'Supplies',
-      location: 'Midtown'
-    },
-    {
-      id: 4,
-      title: 'iPhone 14 Pro',
-      price: 99,
-      isFree: false,
-      description: 'Like new iPhone 14 Pro in Space Black. Includes original box and accessories.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/d74af49e8aec9464b7fc371a4e52bf2df8f3b939?width=680',
-      category: 'Electronics',
-      location: 'Downtown'
-    },
-    {
-      id: 5,
-      title: 'MacBook Pro 16-inch',
-      price: 499,
-      isFree: false,
-      description: 'Excellent condition MacBook Pro with M2 chip, 16GB RAM, 512GB SSD. Perfect for professionals and creatives.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/ba21cb0f3b131088e2e2070dff23f7f260d23c4b?width=680',
-      category: 'Electronics',
-      location: 'Downtown'
-    },
-    {
-      id: 6,
-      title: 'Free Keyboard Piano',
-      price: 0,
-      isFree: true,
-      description: 'Offering free piano',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/6d51c733147c105a3815bef353f402be2428e7c0?width=680',
-      category: 'Music',
-      location: 'Uptown'
-    },
-    {
-      id: 7,
-      title: 'Gaming Chair',
-      price: 29,
-      isFree: false,
-      description: 'Excellent condition MacBook Pro with M2 chip, 16GB RAM, 512GB SSD. Perfect for professionals and creatives.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/e02e1d1f76b62041d701daa7c28e011c6fde0179?width=680',
-      category: 'Furniture',
-      location: 'Midtown'
-    },
-    {
-      id: 8,
-      title: '2 month baby clothes',
-      price: 5,
-      isFree: false,
-      description: 'Some baby clothes, only wore a few times',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/4bf4a2753370a62bad96ebf36ec215a97267ac84?width=680',
-      category: 'Clothing',
-      location: 'Uptown'
+  // Load listings on component mount
+  useEffect(() => {
+    loadListings();
+    loadCartCount();
+  }, []);
+
+  const loadListings = async () => {
+    try {
+      setLoading(true);
+      const response = await marketService.getListings();
+      setListings(response.listings || []);
+    } catch (err) {
+      console.error('Error loading listings:', err);
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
+
+  const loadCartCount = async () => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) return;
+      
+      const response = await marketService.getCart(token);
+      const cartItems = response.cart || [];
+      setCartCount(cartItems.length);
+    } catch (err) {
+      console.error('Error loading cart count:', err);
+    }
+  };
 
   const categories = ['Electronics', 'Furniture', 'Clothing', 'Supplies', 'Music'];
   const locations = ['Downtown', 'Uptown', 'Midtown'];
 
-  const filteredListings = mockListings.filter(listing => {
+  const filteredListings = listings.filter(listing => {
     const matchesSearch = listing.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                         listing.description.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = !selectedCategory || listing.category === selectedCategory;
     const matchesLocation = !selectedLocation || listing.location === selectedLocation;
-    const matchesFreeFilter = !freeItemsOnly || listing.isFree;
+    const matchesFreeFilter = !freeItemsOnly || listing.price === 0;
     
     return matchesSearch && matchesCategory && matchesLocation && matchesFreeFilter;
   });
@@ -121,9 +74,22 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
     setSearchQuery('');
   };
 
-  const addToCart = (listing) => {
-    setCartCount(prev => prev + 1);
-    console.log('Added to cart:', listing.title);
+  const addToCart = async (listing) => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        alert('Please login to add items to cart');
+        return;
+      }
+
+      await marketService.addToCart(token, listing.listingID, 1);
+      setCartCount(prev => prev + 1);
+      console.log('Added to cart:', listing.title);
+      alert('Item added to cart successfully!');
+    } catch (err) {
+      console.error('Error adding to cart:', err);
+      alert('Failed to add item to cart: ' + err.message);
+    }
   };
 
   return (
@@ -223,41 +189,53 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
 
         {/* Product Grid */}
         <section className="product-grid">
-          {filteredListings.map(listing => (
-            <div key={listing.id} className="product-card">
-              <img src={listing.image} alt={listing.title} className="product-image" />
-              
-              <div className="product-header">
-                <h3 className="product-title">{listing.title}</h3>
-                <span className={`product-price ${listing.isFree ? 'free-price' : ''}`}>
-                  {listing.isFree ? 'FREE' : `$${listing.price}`}
-                </span>
+          {loading ? (
+            <div className="loading">Loading listings...</div>
+          ) : error ? (
+            <div className="error">Error loading listings: {error}</div>
+          ) : filteredListings.length === 0 ? (
+            <div className="no-results">No listings found</div>
+          ) : (
+            filteredListings.map(listing => (
+              <div key={listing.listingID} className="product-card">
+                <img 
+                  src={listing.image_url || 'https://via.placeholder.com/300x200?text=No+Image'} 
+                  alt={listing.title} 
+                  className="product-image" 
+                />
+                
+                <div className="product-header">
+                  <h3 className="product-title">{listing.title}</h3>
+                  <span className={`product-price ${listing.price === 0 ? 'free-price' : ''}`}>
+                    {listing.price === 0 ? 'FREE' : `$${listing.price}`}
+                  </span>
+                </div>
+                
+                <p className="product-description">{listing.description}</p>
+                
+                <div className="product-actions">
+                  <Button
+                    variant="secondary"
+                    size="medium"
+                    width="flex"
+                    onClick={() => onNavigate('listing-details', listing)}
+                    className="view-details-btn"
+                  >
+                    <span className="button-text-nowrap">View Details</span>
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="medium"
+                    width="flex"
+                    onClick={() => addToCart(listing)}
+                    className="add-to-cart-btn"
+                  >
+                    Add to Cart
+                  </Button>
+                </div>
               </div>
-              
-              <p className="product-description">{listing.description}</p>
-              
-              <div className="product-actions">
-                <Button
-                  variant="secondary"
-                  size="medium"
-                  width="flex"
-                  onClick={() => onNavigate('listing-details', listing)}
-                  className="view-details-btn"
-                >
-                  <span className="button-text-nowrap">View Details</span>
-                </Button>
-                <Button
-                  variant="primary"
-                  size="medium"
-                  width="flex"
-                  onClick={() => addToCart(listing)}
-                  className="add-to-cart-btn"
-                >
-                  Add to Cart
-                </Button>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </section>
       </main>
     </div>

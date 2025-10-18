@@ -1,31 +1,53 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import Input from '../components/Input';
+import { marketService } from '../services/marketService';
 import '../styles/Checkout.css';
 
 const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
   const [activeTab, setActiveTab] = useState('Food Rescue');
-  const [paymentMethod, setPaymentMethod] = useState('card');
+  const [paymentMethod, setPaymentMethod] = useState('paynow');
   const [formData, setFormData] = useState({
     email: '',
     phone: '',
-    cardName: '',
-    cardNumber: '',
-    expiryDate: '',
-    cvv: '',
     pickupInstructions: ''
   });
+  const [cartItems, setCartItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [processing, setProcessing] = useState(false);
 
-  // Default order data if none provided
-  const defaultOrders = [
-    { name: 'Fresh Salad Mix', seller: 'Green Garden Bistro', quantity: 2, price: 8.00 },
-    { name: 'Assorted Pastries', seller: 'Sunrise Bakery', quantity: 1, price: 15.00 },
-    { name: 'Grilled Fish Portions', seller: 'Ocean View Seafood', quantity: 1, price: 25.00 }
-  ];
+  // Load cart items on component mount
+  useEffect(() => {
+    loadCartItems();
+  }, []);
 
-  const orderItems = checkoutData?.cartItems || defaultOrders;
-  const subtotal = orderItems.reduce((total, item) => total + item.price, 0);
+  const loadCartItems = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        setError('Please login to checkout');
+        return;
+      }
+
+      const response = await marketService.getCart(token);
+      const items = response.cart || [];
+      setCartItems(items);
+    } catch (err) {
+      console.error('Error loading cart:', err);
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const subtotal = cartItems.reduce((total, item) => {
+    const price = item.listings?.price || 0;
+    return total + (price * item.quantity);
+  }, 0);
   const tax = Math.round(subtotal * 0.08 * 100) / 100;
   const total = subtotal + tax;
 
@@ -44,13 +66,45 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
     onNavigate('cart');
   };
 
-  const handleCompleteOrder = (e) => {
+  const handleCompleteOrder = async (e) => {
     e.preventDefault();
-    // Handle order completion
-    console.log('Order completed with data:', formData);
-    // In a real app, this would submit to an API
-    alert('Order completed successfully!');
-    onNavigate('home');
+    
+    try {
+      setProcessing(true);
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        alert('Please login to complete order');
+        return;
+      }
+
+      // Create orders from cart
+      const response = await marketService.checkout(token);
+      setOrders(response.orders || []);
+      
+      alert('Orders created successfully! Please proceed with PayNow payment.');
+    } catch (err) {
+      console.error('Error completing order:', err);
+      alert('Failed to create order: ' + err.message);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleMarkPaid = async (orderId) => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        alert('Please login to mark payment');
+        return;
+      }
+
+      await marketService.markBuyerPaid(token, orderId);
+      alert('Payment marked successfully! Seller will confirm soon.');
+      onNavigate('dashboard');
+    } catch (err) {
+      console.error('Error marking payment:', err);
+      alert('Failed to mark payment: ' + err.message);
+    }
   };
 
   return (
@@ -103,65 +157,19 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                     <input
                       type="radio"
                       name="paymentMethod"
-                      value="card"
-                      checked={paymentMethod === 'card'}
+                      value="paynow"
+                      checked={paymentMethod === 'paynow'}
                       onChange={(e) => setPaymentMethod(e.target.value)}
                     />
-                    <span className="payment-label">Credit/Debit Card</span>
+                    <span className="payment-label">PayNow QR Code (Singapore)</span>
                   </label>
                 </div>
 
-                {paymentMethod === 'card' && (
-                  <div className="card-details">
-                    <Input
-                      label="Name on Card"
-                      placeholder="John Doe"
-                      value={formData.cardName}
-                      onChange={handleInputChange('cardName')}
-                      required
-                    />
-                    
-                    <Input
-                      label="Card Number"
-                      placeholder="1234 5678 9012 3456"
-                      value={formData.cardNumber}
-                      onChange={handleInputChange('cardNumber')}
-                      required
-                    />
-                    
-                    <div className="form-row">
-                      <Input
-                        label="Expiry Date"
-                        placeholder="MM/YY"
-                        value={formData.expiryDate}
-                        onChange={handleInputChange('expiryDate')}
-                        required
-                        className="form-field"
-                      />
-                      <Input
-                        label="CVV"
-                        placeholder="123"
-                        value={formData.cvv}
-                        onChange={handleInputChange('cvv')}
-                        required
-                        className="form-field"
-                      />
-                    </div>
+                {paymentMethod === 'paynow' && (
+                  <div className="paynow-info">
+                    <p>After creating your order, you will receive PayNow QR codes for each seller. Scan the QR code with your banking app to complete payment.</p>
                   </div>
                 )}
-
-                <div className="payment-options">
-                  <label className="payment-option">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="cash"
-                      checked={paymentMethod === 'cash'}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
-                    />
-                    <span className="payment-label">Pay with Cash at Pickup</span>
-                  </label>
-                </div>
               </section>
 
               {/* Pickup Instructions */}
@@ -183,15 +191,23 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                 <h2 className="summary-title">Order Summary</h2>
                 
                 <div className="order-items">
-                  {orderItems.map((item, index) => (
-                    <div key={index} className="order-item">
-                      <div className="item-info">
-                        <h4 className="item-name">{item.name}</h4>
-                        <p className="item-seller">{item.seller} × {item.quantity}</p>
+                  {loading ? (
+                    <div className="loading">Loading cart...</div>
+                  ) : error ? (
+                    <div className="error">Error: {error}</div>
+                  ) : cartItems.length === 0 ? (
+                    <div className="empty-cart">Your cart is empty</div>
+                  ) : (
+                    cartItems.map((item, index) => (
+                      <div key={index} className="order-item">
+                        <div className="item-info">
+                          <h4 className="item-name">{item.listings?.title || 'Unknown Item'}</h4>
+                          <p className="item-seller">Qty: {item.quantity} × ${item.listings?.price || 0}</p>
+                        </div>
+                        <span className="item-price">${((item.listings?.price || 0) * item.quantity).toFixed(2)}</span>
                       </div>
-                      <span className="item-price">${item.price.toFixed(2)}</span>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
 
                 <div className="summary-calculations">
@@ -219,9 +235,38 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                   size="large"
                   width="full"
                   className="complete-order-btn"
+                  disabled={processing || cartItems.length === 0}
                 >
-                  Complete Order
+                  {processing ? 'Processing...' : 'Complete Order'}
                 </Button>
+
+                {/* Show PayNow instructions after order creation */}
+                {orders.length > 0 && (
+                  <div className="paynow-instructions">
+                    <h3>PayNow Payment Instructions</h3>
+                    {orders.map(order => (
+                      <div key={order.orderId} className="payment-instruction">
+                        <h4>Order #{order.orderId}</h4>
+                        <p>Total: ${order.totalAmount}</p>
+                        {order.paynow_qr_url && (
+                          <div className="qr-code">
+                            <img src={order.paynow_qr_url} alt="PayNow QR Code" />
+                          </div>
+                        )}
+                        {order.paynow_recipient && (
+                          <p>PayNow Recipient: {order.paynow_recipient}</p>
+                        )}
+                        <Button
+                          variant="primary"
+                          onClick={() => handleMarkPaid(order.orderId)}
+                          className="mark-paid-btn"
+                        >
+                          I've Paid via PayNow
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <p className="terms-text">
                   By completing your order, you agree to our Terms of Service and Privacy Policy
