@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { marketService } from '../services/marketService';
 import Input from '../components/Input';
 import Dropdown from '../components/Dropdown';
 import Button from '../components/Button';
@@ -54,22 +55,38 @@ const CreateListing = ({ onClose, onSubmit }) => {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (onSubmit) {
-      onSubmit(formData);
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) throw new Error('Not authenticated');
+
+      const listingPayload = {
+        title: formData.itemName,
+        description: formData.description,
+        price: formData.isFree ? 0 : Number(formData.price || 0),
+        quantity: 1,
+        condition: formData.condition,
+        category: formData.category,
+      };
+
+      await marketService.createListing(token, listingPayload);
+      if (onSubmit) onSubmit(listingPayload);
+      if (onClose) onClose();
+
+      setFormData({
+        itemName: '',
+        category: '',
+        condition: '',
+        isFree: false,
+        price: '',
+        address: '',
+        description: '',
+        images: []
+      });
+    } catch (err) {
+      alert(err.message || 'Failed to create listing');
     }
-    // Reset form
-    setFormData({
-      itemName: '',
-      category: '',
-      condition: '',
-      isFree: false,
-      price: '',
-      address: '',
-      description: '',
-      images: []
-    });
   };
 
   const handleCancel = () => {

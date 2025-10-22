@@ -9,6 +9,7 @@ import Checkout from './pages/Checkout';
 import CreateListing from './pages/CreateListing';
 import CreateBroadcast from './pages/CreateBroadcast';
 import SellerDashboard from './pages/SellerDashboard';
+import MyListings from './pages/MyListings';
 import ProtectedRoute from './components/protectedRoute';
 import { authService } from './services/authService';
 import './App.css';
@@ -137,8 +138,8 @@ function App() {
         );
       case 'profile':
         return <Profile onLogout={handleLogout} onNavigate={handleNavigation} />;
-      case 'seller-dashboard':
-        return <SellerDashboard onLogout={handleLogout} onNavigate={handleNavigation} />;
+      case 'my-listings':
+        return <MyListings onLogout={handleLogout} onNavigate={handleNavigation} onShowCreateListing={handleShowCreateListing} />;
       case 'home':
       default:
         return (

@@ -25,6 +25,69 @@ export const marketService = {
     return await response.json();
   },
 
+  // Create a new listing
+  async createListing(token, listing) {
+    const response = await fetch(`${API_BASE_URL}/marketplace/listings`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(listing)
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to create listing');
+    }
+    return await response.json();
+  },
+
+  // Update an existing listing
+  async updateListing(token, listingId, updates) {
+    const response = await fetch(`${API_BASE_URL}/marketplace/listings/${listingId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(updates)
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to update listing');
+    }
+    return await response.json();
+  },
+
+  // Delete a listing
+  async deleteListing(token, listingId) {
+    const response = await fetch(`${API_BASE_URL}/marketplace/listings/${listingId}`, {
+      method: 'DELETE',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to delete listing');
+    }
+    return await response.json();
+  },
+
+  // Get authenticated user's listings
+  async getMyListings(token) {
+    const response = await fetch(`${API_BASE_URL}/marketplace/my-listings`, {
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to fetch your listings');
+    }
+    return await response.json();
+  },
+
   // Add item to cart
   async addToCart(token, listingId, quantity) {
     const response = await fetch(`${API_BASE_URL}/marketplace/cart/add`, {

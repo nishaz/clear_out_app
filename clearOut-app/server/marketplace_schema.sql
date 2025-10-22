@@ -13,7 +13,7 @@ ALTER TABLE public.order
 -- Cart items for each user
 CREATE TABLE IF NOT EXISTS public.cart_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   listing_id uuid NOT NULL,
   quantity smallint NOT NULL CHECK (quantity > 0),
   created_at timestamptz DEFAULT now(),
@@ -26,16 +26,29 @@ ALTER TABLE public.cart_items
   FOREIGN KEY (listing_id) REFERENCES public.listings("listingID") ON DELETE CASCADE;
 
 -- Payment confirmations by sellers
-CREATE TABLE IF NOT EXISTS public.payment_confirmations (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  order_id bigint NOT NULL,
-  confirmer_user_id uuid NOT NULL REFERENCES auth.users(id),
-  outcome text NOT NULL CHECK (outcome IN ('confirmed','rejected')),
-  note text,
-  created_at timestamptz DEFAULT now()
-);
+-- payment_confirmations deprecated due to simplified flow (kept for backward compatibility)
+DO $$ BEGIN
+  CREATE TABLE IF NOT EXISTS public.payment_confirmations (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id bigint NOT NULL,
+    confirmer_user_id uuid NOT NULL REFERENCES public.users(id),
+    outcome text NOT NULL CHECK (outcome IN ('confirmed','rejected')),
+    note text,
+    created_at timestamptz DEFAULT now()
+  );
+  ALTER TABLE public.payment_confirmations 
+    ADD CONSTRAINT IF NOT EXISTS payment_confirmations_order_fk 
+    FOREIGN KEY (order_id) REFERENCES public.order("orderID") ON DELETE CASCADE;
+EXCEPTION WHEN others THEN NULL; END $$;
 
--- Add FK constraint separately using exact column name from order table
-ALTER TABLE public.payment_confirmations 
-  ADD CONSTRAINT payment_confirmations_order_fk 
-  FOREIGN KEY (order_id) REFERENCES public.order("orderID") ON DELETE CASCADE;
+-- Ensure FKs to custom users
+ALTER TABLE IF EXISTS public.listings
+  ADD CONSTRAINT IF NOT EXISTS listings_owner_fk
+  FOREIGN KEY ("ownerID") REFERENCES public.users(id);
+
+ALTER TABLE IF EXISTS public."order"
+  ADD CONSTRAINT IF NOT EXISTS order_buyer_fk
+  FOREIGN KEY ("buyerID") REFERENCES public.users(id);
+
+-- Data fix: ensure active status for legacy rows
+UPDATE public.listings SET status = 'active' WHERE status IS NULL;

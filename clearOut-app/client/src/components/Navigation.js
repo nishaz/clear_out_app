@@ -5,7 +5,7 @@ const Navigation = ({ activeTab = 'Home', onTabChange, onLogout, onNavigate }) =
   const navigationItems = [
     { id: 'home', label: 'Home', href: '#' },
     { id: 'marketplace', label: 'Marketplace', href: '#' },
-    { id: 'seller-dashboard', label: 'Seller Dashboard', href: '#' },
+    { id: 'my-listings', label: 'My Listings', href: '#' },
     { id: 'map', label: 'Map', href: '#' },
     //{ id: 'food-rescue', label: 'Food Rescue', href: '#' },
     { id: 'profile', label: 'Profile', href: '#' }

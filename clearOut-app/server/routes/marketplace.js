@@ -1,7 +1,6 @@
 require('dotenv').config();
 const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
-const marketplaceService = require('../services/marketplaceService');
 
 const router = express.Router();
 
@@ -61,6 +60,7 @@ router.get('/listings', async (req, res) => {
 // GET /marketplace/listings/:id - Get single listing
 router.get('/listings/:id', async (req, res) => {
   try {
+    const listingId = req.params.id;
     const { data, error } = await supabase
       .from('listings')
       .select('*')
@@ -68,10 +68,10 @@ router.get('/listings/:id', async (req, res) => {
       .single();
 
     if (error) throw error;
-    return { data, error: null };
+    res.json({ listing: data });
   } catch (error) {
     console.error('Error getting listing:', error);
-    return { data: null, error };
+    res.status(500).json({ error: error.message });
   }
 });
 
@@ -85,7 +85,27 @@ router.post('/cart/add', authenticateUser, async (req, res) => {
       return res.status(400).json({ error: 'Invalid listingId or quantity' });
     }
 
-    const { data, error } = await marketplaceService.upsertCartItem(userId, listingId, quantity);
+    // Verify listing exists and stock is sufficient
+    const { data: listing, error: listingError } = await supabase
+      .from('listings')
+      .select('*')
+      .eq('listingID', listingId)
+      .single();
+    if (listingError || !listing) {
+      return res.status(404).json({ error: 'Listing not found' });
+    }
+    if (listing.quantity < quantity) {
+      return res.status(400).json({ error: 'Insufficient stock' });
+    }
+
+    const { data, error } = await supabase
+      .from('cart_items')
+      .upsert({
+        user_id: userId,
+        listing_id: listingId,
+        quantity: quantity
+      }, { onConflict: 'user_id,listing_id' })
+      .select();
     
     if (error) {
       console.error('Error adding to cart:', error);
@@ -103,7 +123,25 @@ router.post('/cart/add', authenticateUser, async (req, res) => {
 router.get('/cart', authenticateUser, async (req, res) => {
   try {
     const userId = req.user.id;
-    const { data, error } = await marketplaceService.getCartWithDetails(userId);
+    const { data, error } = await supabase
+      .from('cart_items')
+      .select(`
+        *,
+        listings (
+          listingID,
+          title,
+          description,
+          price,
+          quantity,
+          condition,
+          category,
+          ownerID,
+          paynow_qr_url,
+          paynow_recipient
+        )
+      `)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
     
     if (error) {
       console.error('Error fetching cart:', error);
@@ -127,7 +165,35 @@ router.post('/cart/update', authenticateUser, async (req, res) => {
       return res.status(400).json({ error: 'Invalid listingId or quantity' });
     }
 
-    const { data, error } = await marketplaceService.updateCartItem(userId, listingId, quantity);
+    if (quantity <= 0) {
+      const { data, error } = await supabase
+        .from('cart_items')
+        .delete()
+        .eq('user_id', userId)
+        .eq('listing_id', listingId)
+        .select();
+      if (error) throw error;
+      return res.json({ message: 'Item removed from cart', cartItem: data });
+    }
+
+    const { data: listing, error: listingError } = await supabase
+      .from('listings')
+      .select('*')
+      .eq('listingID', listingId)
+      .single();
+    if (listingError || !listing) {
+      return res.status(404).json({ error: 'Listing not found' });
+    }
+    if (listing.quantity < quantity) {
+      return res.status(400).json({ error: 'Insufficient stock' });
+    }
+
+    const { data, error } = await supabase
+      .from('cart_items')
+      .update({ quantity })
+      .eq('user_id', userId)
+      .eq('listing_id', listingId)
+      .select();
     
     if (error) {
       console.error('Error updating cart:', error);
@@ -151,7 +217,12 @@ router.post('/cart/remove', authenticateUser, async (req, res) => {
       return res.status(400).json({ error: 'Invalid listingId' });
     }
 
-    const { data, error } = await marketplaceService.removeCartItem(userId, listingId);
+    const { data, error } = await supabase
+      .from('cart_items')
+      .delete()
+      .eq('user_id', userId)
+      .eq('listing_id', listingId)
+      .select();
     
     if (error) {
       console.error('Error removing from cart:', error);
@@ -169,13 +240,83 @@ router.post('/cart/remove', authenticateUser, async (req, res) => {
 router.post('/checkout', authenticateUser, async (req, res) => {
   try {
     const userId = req.user.id;
-    const { data, error } = await marketplaceService.createOrdersFromCart(userId);
-    
-    if (error) {
-      console.error('Error during checkout:', error);
-      return res.status(500).json({ error: error.message });
+    // Get cart items with listing details
+    const { data: cartItems, error: cartError } = await supabase
+      .from('cart_items')
+      .select(`
+        *,
+        listings (
+          listingID,
+          price,
+          quantity,
+          ownerID,
+          paynow_qr_url,
+          paynow_recipient
+        )
+      `)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (cartError) throw cartError;
+    if (!cartItems || cartItems.length === 0) {
+      return res.status(400).json({ error: 'Cart is empty' });
     }
 
+    const ordersBySeller = {};
+    cartItems.forEach(item => {
+      const sellerId = item.listings.ownerID;
+      if (!ordersBySeller[sellerId]) ordersBySeller[sellerId] = [];
+      ordersBySeller[sellerId].push(item);
+    });
+
+    const createdOrders = [];
+    for (const [sellerId, items] of Object.entries(ordersBySeller)) {
+      let totalAmount = 0;
+      let totalQuantity = 0;
+      items.forEach(item => {
+        totalAmount += item.listings.price * item.quantity;
+        totalQuantity += item.quantity;
+      });
+
+      const { data: order, error: orderError } = await supabase
+        .from('order')
+        .insert({
+          listingID: items[0].listings.listingID,
+          buyerID: userId,
+          status: 'completed',
+          total_amount: totalAmount,
+          quantity: totalQuantity
+        })
+        .select()
+        .single();
+      if (orderError) throw orderError;
+
+      // decrement inventory
+      const newQuantity = Math.max(0, items[0].listings.quantity - totalQuantity);
+      const { error: inventoryError } = await supabase
+        .from('listings')
+        .update({ quantity: newQuantity })
+        .eq('listingID', items[0].listings.listingID);
+      if (inventoryError) console.warn('Warning: Could not update inventory:', inventoryError);
+
+      createdOrders.push({
+        orderId: order.orderID,
+        sellerId,
+        totalAmount,
+        items: items.map(i => ({ listingId: i.listing_id, price: i.listings.price, quantity: i.quantity })),
+        paynow_qr_url: items[0].listings.paynow_qr_url,
+        paynow_recipient: items[0].listings.paynow_recipient
+      });
+    }
+
+    // Clear cart
+    const { error: clearError } = await supabase
+      .from('cart_items')
+      .delete()
+      .eq('user_id', userId);
+    if (clearError) console.warn('Warning: Could not clear cart after order creation:', clearError);
+
+    const data = createdOrders;
+    
     res.json({ 
       message: 'Orders created successfully', 
       orders: data,
@@ -193,73 +334,26 @@ router.post('/checkout', authenticateUser, async (req, res) => {
   }
 });
 
-// POST /marketplace/order/:orderId/buyer-paid - Mark order as paid by buyer
-router.post('/order/:orderId/buyer-paid', authenticateUser, async (req, res) => {
-  try {
-    const { orderId } = req.params;
-    const userId = req.user.id;
-
-    const { data, error } = await marketplaceService.markBuyerPaid(orderId, userId);
-    
-    if (error) {
-      console.error('Error marking buyer paid:', error);
-      return res.status(500).json({ error: error.message });
-    }
-
-    res.json({ message: 'Order marked as paid', order: data });
-  } catch (error) {
-    console.error('Buyer paid endpoint error:', error);
-    res.status(500).json({ error: 'Failed to mark order as paid' });
-  }
-});
-
-// POST /marketplace/order/:orderId/seller-confirm - Seller confirms payment
-router.post('/order/:orderId/seller-confirm', authenticateUser, async (req, res) => {
-  try {
-    const { orderId } = req.params;
-    const { note } = req.body;
-    const userId = req.user.id;
-
-    const { data, error } = await marketplaceService.sellerConfirmOrder(orderId, userId, note);
-    
-    if (error) {
-      console.error('Error confirming order:', error);
-      return res.status(500).json({ error: error.message });
-    }
-
-    res.json({ message: 'Order confirmed successfully', order: data });
-  } catch (error) {
-    console.error('Seller confirm endpoint error:', error);
-    res.status(500).json({ error: 'Failed to confirm order' });
-  }
-});
-
-// POST /marketplace/order/:orderId/seller-reject - Seller rejects payment
-router.post('/order/:orderId/seller-reject', authenticateUser, async (req, res) => {
-  try {
-    const { orderId } = req.params;
-    const { note } = req.body;
-    const userId = req.user.id;
-
-    const { data, error } = await marketplaceService.sellerRejectOrder(orderId, userId, note);
-    
-    if (error) {
-      console.error('Error rejecting order:', error);
-      return res.status(500).json({ error: error.message });
-    }
-
-    res.json({ message: 'Order rejected', order: data });
-  } catch (error) {
-    console.error('Seller reject endpoint error:', error);
-    res.status(500).json({ error: 'Failed to reject order' });
-  }
-});
-
 // GET /marketplace/orders - Get buyer's orders
 router.get('/orders', authenticateUser, async (req, res) => {
   try {
     const userId = req.user.id;
-    const { data, error } = await marketplaceService.getBuyerOrders(userId);
+    const { data, error } = await supabase
+      .from('order')
+      .select(`
+        *,
+        listings (
+          listingID,
+          title,
+          description,
+          price,
+          condition,
+          category,
+          ownerID
+        )
+      `)
+      .eq('buyerID', userId)
+      .order('created_at', { ascending: false });
     
     if (error) {
       console.error('Error fetching orders:', error);
@@ -277,7 +371,27 @@ router.get('/orders', authenticateUser, async (req, res) => {
 router.get('/sales', authenticateUser, async (req, res) => {
   try {
     const userId = req.user.id;
-    const { data, error } = await marketplaceService.getSellerOrders(userId);
+    const { data, error } = await supabase
+      .from('order')
+      .select(`
+        *,
+        listings (
+          listingID,
+          title,
+          description,
+          price,
+          condition,
+          category,
+          ownerID
+        ),
+        users!order_buyerID_fkey (
+          id,
+          name,
+          email
+        )
+      `)
+      .eq('listings.ownerID', userId)
+      .order('created_at', { ascending: false });
     
     if (error) {
       console.error('Error fetching sales:', error);
@@ -288,6 +402,115 @@ router.get('/sales', authenticateUser, async (req, res) => {
   } catch (error) {
     console.error('Sales endpoint error:', error);
     res.status(500).json({ error: 'Failed to fetch sales' });
+  }
+});
+
+// Listings CRUD and My Listings
+router.post('/listings', authenticateUser, async (req, res) => {
+  try {
+    const {
+      title,
+      description,
+      price,
+      quantity,
+      condition,
+      category,
+      paynow_qr_url,
+      paynow_recipient
+    } = req.body;
+    if (!title || !description || (!price && price !== 0) || quantity == null || !condition || !category) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+    const { data, error } = await supabase
+      .from('listings')
+      .insert({
+        title,
+        description,
+        price,
+        quantity,
+        condition,
+        category,
+        ownerID: req.user.id,
+        status: 'active',
+        paynow_qr_url: paynow_qr_url || null,
+        paynow_recipient: paynow_recipient || null
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    res.json({ listing: data });
+  } catch (error) {
+    console.error('Create listing error:', error);
+    res.status(500).json({ error: 'Failed to create listing' });
+  }
+});
+
+router.put('/listings/:id', authenticateUser, async (req, res) => {
+  try {
+    const listingId = req.params.id;
+    // Ensure listing belongs to user
+    const { data: listing, error: getErr } = await supabase
+      .from('listings')
+      .select('ownerID')
+      .eq('listingID', listingId)
+      .single();
+    if (getErr || !listing) return res.status(404).json({ error: 'Listing not found' });
+    if (listing.ownerID !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
+
+    const allowed = ['title','description','price','quantity','condition','category','status','paynow_qr_url','paynow_recipient'];
+    const updateData = {};
+    for (const key of allowed) if (key in req.body) updateData[key] = req.body[key];
+
+    const { data, error } = await supabase
+      .from('listings')
+      .update(updateData)
+      .eq('listingID', listingId)
+      .select()
+      .single();
+    if (error) throw error;
+    res.json({ listing: data });
+  } catch (error) {
+    console.error('Update listing error:', error);
+    res.status(500).json({ error: 'Failed to update listing' });
+  }
+});
+
+router.delete('/listings/:id', authenticateUser, async (req, res) => {
+  try {
+    const listingId = req.params.id;
+    const { data: listing, error: getErr } = await supabase
+      .from('listings')
+      .select('ownerID')
+      .eq('listingID', listingId)
+      .single();
+    if (getErr || !listing) return res.status(404).json({ error: 'Listing not found' });
+    if (listing.ownerID !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
+
+    // Soft delete for safety
+    const { error } = await supabase
+      .from('listings')
+      .update({ status: 'deleted' })
+      .eq('listingID', listingId);
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Delete listing error:', error);
+    res.status(500).json({ error: 'Failed to delete listing' });
+  }
+});
+
+router.get('/my-listings', authenticateUser, async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('listings')
+      .select('*')
+      .eq('ownerID', req.user.id)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    res.json({ listings: data || [] });
+  } catch (error) {
+    console.error('My listings error:', error);
+    res.status(500).json({ error: 'Failed to fetch your listings' });
   }
 });
 
