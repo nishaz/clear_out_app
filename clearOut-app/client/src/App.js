@@ -8,6 +8,7 @@ import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import CreateListing from './pages/CreateListing';
 import CreateBroadcast from './pages/CreateBroadcast';
+import Map from './pages/Map';
 import ProtectedRoute from './components/protectedRoute';
 import { authService } from './services/authService';
 import './App.css';
@@ -136,6 +137,8 @@ function App() {
         );
       case 'profile':
         return <Profile onLogout={handleLogout} onNavigate={handleNavigation} />;
+      case 'map':
+        return <Map onLogout={handleLogout} onNavigate={handleNavigation} />;
       case 'home':
       default:
         return (
