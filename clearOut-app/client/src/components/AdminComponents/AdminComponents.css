@@ -1,0 +1,282 @@
+/* Admin Section */
+.admin-section {
+  background: white;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+}
+
+.admin-section-header {
+  margin-bottom: 24px;
+  border-bottom: 1px solid #E2E8F0;
+  padding-bottom: 16px;
+}
+
+.admin-section-header h2 {
+  color: #1E293B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0 0 8px 0;
+}
+
+.admin-section-header p {
+  color: #64748B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 14px;
+  margin: 0;
+}
+
+.warning-text {
+  color: #DC2626 !important;
+  font-weight: 500;
+}
+
+/* Loading and Empty */
+.loading-state, .empty-state {
+  text-align: center;
+  padding: 40px;
+  color: #64748B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+}
+
+/* Listing */
+.listings-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.listing-card {
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 20px;
+  background: #F8FAFC;
+}
+
+.listing-header {
+  margin-bottom: 16px;
+}
+
+.listing-title {
+  color: #1E293B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 8px 0;
+}
+
+.listing-meta {
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+  color: #64748B;
+}
+
+.listing-details {
+  margin-bottom: 16px;
+}
+
+.detail-item {
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.detail-item label {
+  font-weight: 500;
+  color: #374151;
+  min-width: 120px;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+}
+
+.detail-item span {
+  color: #64748B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+}
+
+.listing-description {
+  color: #64748B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.listing-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Flag */
+.flag-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal {
+  background: white;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  max-width: 500px;
+  width: 100%;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.modal-title {
+  color: #1E293B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+}
+
+.modal-text {
+  color: #64748B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  line-height: 1.5;
+  margin: 0 0 16px 0;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+/* Notify User */
+.notify-user-section {
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  padding: 16px;
+  background: #F8FAFC;
+  margin: 16px 0;
+}
+
+.notify-user-section h4 {
+  color: #1E293B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+}
+
+/* Suspension */
+.suspension-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.suspension-form, .suspended-users {
+  background: #F8FAFC;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.suspension-form h3, .suspended-users h3 {
+  color: #1E293B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+}
+
+.suspended-user-card {
+  background: white;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.user-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.user-header h4 {
+  color: #1E293B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.flag-badge {
+  background: #DC2626;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.user-details {
+  margin-bottom: 12px;
+}
+
+.user-details p {
+  margin: 4px 0;
+  color: #64748B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 14px;
+}
+
+/* Ban Form */
+.ban-form-container {
+  max-width: 500px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .admin-section {
+    padding: 16px;
+  }
+
+  .suspension-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .listing-meta {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .detail-item {
+    flex-direction: column;
+  }
+
+  .detail-item label {
+    min-width: auto;
+    margin-bottom: 4px;
+  }
+
+  .modal-actions {
+    flex-direction: column;
+  }
+
+  .flag-actions {
+    flex-direction: column;
+  }
+}
