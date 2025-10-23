@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { authService } from '../services/authService';
 
-const ProtectedRoute = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [loading, setLoading] = useState(true);
+const ProtectedRoute = ({ children, requireAdmin = false }) => {
+  const [authState, setAuthState] = useState({
+    isAuthenticated: false,
+    isAdmin: false,
+    loading: true
+  });
 
   useEffect(() => {
     checkAuth();
@@ -13,20 +16,25 @@ const ProtectedRoute = ({ children }) => {
     const token = localStorage.getItem('supabase_token');
     
     if (!token) {
-      setLoading(false);
+      setAuthState({ isAuthenticated: false, isAdmin: false, loading: false });
       return;
     }
 
     try {
       const { user } = await authService.getCurrentUser(token);
-      setIsAuthenticated(true);
+      setAuthState({ 
+        isAuthenticated: true, 
+        isAdmin: user.role === 'admin', 
+        loading: false 
+      });
     } catch (error) {
-      // Token is invalid, clear storage
+      console.error('Auth check failed:', error);
       authService.logout();
-    } finally {
-      setLoading(false);
+      setAuthState({ isAuthenticated: false, isAdmin: false, loading: false });
     }
   };
+
+  const { isAuthenticated, isAdmin, loading } = authState;
 
   if (loading) {
     return (
@@ -37,9 +45,17 @@ const ProtectedRoute = ({ children }) => {
   }
 
   if (!isAuthenticated) {
-    // Redirect to login or show login page
     window.location.href = '/login';
     return null;
+  }
+
+  if (requireAdmin && !isAdmin) {
+    return (
+      <div className="access-denied">
+        <h2>Access Denied</h2>
+        <p>You need administrator privileges to access this page.</p>
+      </div>
+    );
   }
 
   return children;
