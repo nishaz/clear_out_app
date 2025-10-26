@@ -1,46 +1,92 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import Input from '../components/Input';
+import { cartOrderService } from '../services/cartOrderService';
 import '../styles/Cart.css';
 
 const Cart = ({ onLogout, onNavigate }) => {
   const [activeTab, setActiveTab] = useState('Food Rescue');
   const [promoCode, setPromoCode] = useState('');
-  const [cartItems, setCartItems] = useState([
-    {
-      id: 1,
-      name: 'Fresh Salad Mix',
-      seller: 'Green Garden Bistro',
-      originalPrice: 12,
-      discountedPrice: 4,
-      quantity: 2,
-      pickupTime: '5:00 PM - 7:00 PM'
-    }
-  ]);
+  const [cartItems, setCartItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
   };
 
-  const updateQuantity = (itemId, newQuantity) => {
-    if (newQuantity <= 0) {
-      removeItem(itemId);
-      return;
+  // Load cart items on component mount
+  useEffect(() => {
+    loadCartItems();
+  }, []);
+
+  const loadCartItems = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        setError('Please login to view cart');
+        return;
+      }
+
+      const response = await cartOrderService.getCart(token);
+      const items = response.cart || [];
+      setCartItems(items);
+    } catch (err) {
+      console.error('Error loading cart:', err);
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-    setCartItems(items =>
-      items.map(item =>
-        item.id === itemId ? { ...item, quantity: newQuantity } : item
-      )
-    );
   };
 
-  const removeItem = (itemId) => {
-    setCartItems(items => items.filter(item => item.id !== itemId));
+  const updateQuantity = async (listingID, newQuantity) => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        alert('Please login to update cart');
+        return;
+      }
+
+      if (newQuantity <= 0) {
+        await removeItem(listingID);
+        return;
+      }
+
+      await cartOrderService.updateCartItem(token, listingID, newQuantity);
+      setCartItems(items =>
+        items.map(item =>
+          item.listingID === listingID ? { ...item, quantity: newQuantity } : item
+        )
+      );
+    } catch (err) {
+      console.error('Error updating quantity:', err);
+      alert('Failed to update quantity: ' + err.message);
+    }
+  };
+
+  const removeItem = async (listingID) => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        alert('Please login to remove items');
+        return;
+      }
+
+      await cartOrderService.removeFromCart(token, listingID);
+      setCartItems(items => items.filter(item => item.listingID !== listingID));
+    } catch (err) {
+      console.error('Error removing item:', err);
+      alert('Failed to remove item: ' + err.message);
+    }
   };
 
   const calculateSubtotal = () => {
-    return cartItems.reduce((total, item) => total + (item.discountedPrice * item.quantity), 0);
+    return cartItems.reduce((total, item) => {
+      const price = item.listings?.price || 0;
+      return total + (price * item.quantity);
+    }, 0);
   };
 
   const calculateTax = () => {
@@ -77,40 +123,43 @@ const Cart = ({ onLogout, onNavigate }) => {
         <div className="cart-layout">
           {/* Cart Items */}
           <div className="cart-items-section">
-            {cartItems.length > 0 ? (
+            {loading ? (
+              <div className="loading">Loading cart...</div>
+            ) : error ? (
+              <div className="error">Error: {error}</div>
+            ) : cartItems.length > 0 ? (
               cartItems.map(item => (
                 <div key={item.id} className="cart-item">
                   <div className="item-details">
-                    <h3 className="item-name">{item.name}</h3>
-                    <p className="item-seller">{item.seller}</p>
+                    <h3 className="item-name">{item.listings?.title || 'Unknown Item'}</h3>
+                    <p className="item-seller">Seller ID: {item.listings?.ownerID}</p>
                     <div className="item-pricing">
-                      <span className="original-price">${item.originalPrice}</span>
-                      <span className="discounted-price">${item.discountedPrice}</span>
+                      <span className="discounted-price">${item.listings?.price || 0}</span>
                     </div>
                     <div className="pickup-info">
-                      <span className="pickup-label">Pickup:</span>
-                      <span className="pickup-time">{item.pickupTime}</span>
+                      <span className="pickup-label">Category:</span>
+                      <span className="pickup-time">{item.listings?.category || 'N/A'}</span>
                     </div>
                   </div>
                   
                   <div className="item-actions">
                     <button 
                       className="remove-btn"
-                      onClick={() => removeItem(item.id)}
+                      onClick={() => removeItem(item.listingID)}
                     >
                       Remove
                     </button>
                     <div className="quantity-controls">
                       <button 
                         className="quantity-btn"
-                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                        onClick={() => updateQuantity(item.listingID, item.quantity - 1)}
                       >
                         -
                       </button>
                       <span className="quantity">{item.quantity}</span>
                       <button 
                         className="quantity-btn"
-                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                        onClick={() => updateQuantity(item.listingID, item.quantity + 1)}
                       >
                         +
                       </button>

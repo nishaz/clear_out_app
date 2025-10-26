@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { marketService } from '../services/marketService';
 import Input from '../components/Input';
 import Dropdown from '../components/Dropdown';
 import Button from '../components/Button';
 import Checkbox from '../components/Checkbox';
 import '../styles/CreateListing.css';
 
-const CreateListing = ({ onClose, onSubmit }) => {
+const CreateListing = ({ onClose, onSubmit, editingListing = null }) => {
+  const isEditMode = Boolean(editingListing);
+  
   const [formData, setFormData] = useState({
     itemName: '',
     category: '',
@@ -21,7 +24,6 @@ const CreateListing = ({ onClose, onSubmit }) => {
     'Electronics',
     'Furniture', 
     'Clothing',
-    'Supplies',
     'Music',
     'Books',
     'Sports',
@@ -37,6 +39,22 @@ const CreateListing = ({ onClose, onSubmit }) => {
     'Poor'
   ];
 
+  // Pre-fill form when editing
+  useEffect(() => {
+    if (editingListing) {
+      setFormData({
+        itemName: editingListing.title || '',
+        category: editingListing.category || '',
+        condition: editingListing.condition || '',
+        isFree: editingListing.price === 0,
+        price: editingListing.price > 0 ? editingListing.price.toString() : '',
+        quantity: editingListing.quantity || '',
+        description: editingListing.description || '',
+        images: editingListing.images || []
+      });
+    }
+  }, [editingListing]);
+
   const handleInputChange = (field) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setFormData(prev => ({
@@ -47,29 +65,46 @@ const CreateListing = ({ onClose, onSubmit }) => {
 
   const handleImageUpload = (e) => {
     const files = Array.from(e.target.files);
-    // In a real app, you would handle file upload here
+    // Store the actual File objects, not base64
     setFormData(prev => ({
       ...prev,
       images: [...prev.images, ...files]
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (onSubmit) {
-      onSubmit(formData);
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) throw new Error('Not authenticated');
+
+      const listingPayload = {
+        title: formData.itemName,
+        description: formData.description,
+        price: formData.isFree ? 0 : Number(formData.price || 0),
+        quantity: formData.quantity,
+        condition: formData.condition,
+        category: formData.category
+      };
+      
+      // If images were already uploaded, they contain public URLs returned by the upload endpoint
+      const imageFile = formData.images.length > 0 ? formData.images[0] : null;
+      console.log('Submitting with image file:', imageFile);
+
+      if (isEditMode) {
+        // Update existing listing
+        await marketService.updateListing(token, editingListing.listingID, listingPayload, imageFile);
+      } else {
+        // Create new listing
+        await marketService.createListing(token, listingPayload, imageFile);
+      }
+
+      if (onSubmit) onSubmit(listingPayload);
+      if (onClose) onClose();
+
+    } catch (err) {
+      alert(err.message || `Failed to ${isEditMode ? 'update' : 'create'} listing`);
     }
-    // Reset form
-    setFormData({
-      itemName: '',
-      category: '',
-      condition: '',
-      isFree: false,
-      price: '',
-      address: '',
-      description: '',
-      images: []
-    });
   };
 
   const handleCancel = () => {
@@ -83,7 +118,9 @@ const CreateListing = ({ onClose, onSubmit }) => {
       <div className="create-listing-modal">
         <form onSubmit={handleSubmit} className="listing-form">
           <div className="form-header">
-            <h2 className="form-title">Create New Listing</h2>
+            <h2 className="form-title">
+              {isEditMode ? 'Edit Listing' : 'Create New Listing'}
+            </h2>
           </div>
 
           <div className="form-content">
@@ -122,7 +159,9 @@ const CreateListing = ({ onClose, onSubmit }) => {
             {!formData.isFree && (
               <Input
                 label="Price"
-                type="text"
+                type="number"
+                step="0.01" 
+                min="0"
                 placeholder="$ 0.00"
                 value={formData.price}
                 onChange={handleInputChange('price')}
@@ -130,13 +169,14 @@ const CreateListing = ({ onClose, onSubmit }) => {
               />
             )}
 
-            <Input
-              label="Address"
-              placeholder="Enter your address"
-              value={formData.address}
-              onChange={handleInputChange('address')}
-              required
-            />
+             <Input
+                label="Quantity"
+                type="number"
+                placeholder="0"
+                value={formData.quantity}
+                onChange={handleInputChange('quantity')}
+                required
+              />
 
             <Input
               label="Description"
@@ -169,11 +209,14 @@ const CreateListing = ({ onClose, onSubmit }) => {
               
               {formData.images.length > 0 && (
                 <div className="uploaded-images">
-                  {formData.images.map((file, index) => (
-                    <div key={index} className="uploaded-image">
-                      <span>{file.name}</span>
-                    </div>
-                  ))}
+                  {formData.images.map((img, index) => {
+                    const label = typeof img === 'string' ? (img.split('/').pop() || 'image') : (img && img.name ? img.name : 'image');
+                    return (
+                      <div key={index} className="uploaded-image">
+                        <span>{label}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -197,7 +240,7 @@ const CreateListing = ({ onClose, onSubmit }) => {
               width="flex"
               className="create-btn"
             >
-              Create
+              {isEditMode ? 'Update' : 'Create'}
             </Button>
           </div>
         </form>

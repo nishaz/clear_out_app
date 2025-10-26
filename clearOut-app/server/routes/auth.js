@@ -5,8 +5,8 @@ const router = express.Router();
 
 // Initialize Supabase in this file
 const supabase = createClient(
-  'https://kewwcokpyqmxvyfmfqyc.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtld3djb2tweXFteHZ5Zm1mcXljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTczMTM2MTQsImV4cCI6MjA3Mjg4OTYxNH0.G1RY724oVyzk0yOZ8-Ta1jrR2iLSXDYiPHbRBeLVcNw'
+  process.env.supabaseUrl,
+  process.env.supabaseKey
 );
 
 // Login  (/auth/login is the api endpoint path; the url route server handles)

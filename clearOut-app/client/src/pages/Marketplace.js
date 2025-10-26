@@ -1,129 +1,199 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import Dropdown from '../components/Dropdown';
 import Checkbox from '../components/Checkbox';
+import { marketService } from '../services/marketService';
+import { cartOrderService } from '../services/cartOrderService';
 import '../styles/Marketplace.css';
 
 const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
   const [activeTab, setActiveTab] = useState('Marketplace');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [selectedLocation, setSelectedLocation] = useState('');
+  const [selectedCondition, setSelectedCondition] = useState('');
   const [freeItemsOnly, setFreeItemsOnly] = useState(false);
   const [view, setView] = useState('all'); // all, my-listings
-  const [cartCount, setCartCount] = useState(1);
+  const [cartCount, setCartCount] = useState(0);
+  const [listings, setListings] = useState([]);
+  const [myListings, setMyListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [currentUserId, setCurrentUserId] = useState(null);
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
   };
 
-  const mockListings = [
-    {
-      id: 1,
-      title: 'MacBook Pro 16-inch',
-      price: 499,
-      isFree: false,
-      description: 'Excellent condition MacBook Pro with M2 chip, 16GB RAM, 512GB SSD. Perfect for professionals and creatives.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/cbd526c6b8e37375a46a04662fa2225aa1926e66?width=674',
-      category: 'Electronics',
-      location: 'Downtown'
-    },
-    {
-      id: 2,
-      title: 'Vintage Leather Sofa',
-      price: 80,
-      isFree: false,
-      description: 'Beautiful vintage leather sofa in great condition. Adds character to any living space.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/6307bd704c8cd6838c961b67371121f66f8bce4a?width=680',
-      category: 'Furniture',
-      location: 'Uptown'
-    },
-    {
-      id: 3,
-      title: 'Free Moving Boxes',
-      price: 0,
-      isFree: true,
-      description: 'Clean moving boxes available for pickup. Various sizes included.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/f1bb72d4c8a087aaf0326ea5c37bfd41563cb7ba?width=680',
-      category: 'Supplies',
-      location: 'Midtown'
-    },
-    {
-      id: 4,
-      title: 'iPhone 14 Pro',
-      price: 99,
-      isFree: false,
-      description: 'Like new iPhone 14 Pro in Space Black. Includes original box and accessories.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/d74af49e8aec9464b7fc371a4e52bf2df8f3b939?width=680',
-      category: 'Electronics',
-      location: 'Downtown'
-    },
-    {
-      id: 5,
-      title: 'MacBook Pro 16-inch',
-      price: 499,
-      isFree: false,
-      description: 'Excellent condition MacBook Pro with M2 chip, 16GB RAM, 512GB SSD. Perfect for professionals and creatives.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/ba21cb0f3b131088e2e2070dff23f7f260d23c4b?width=680',
-      category: 'Electronics',
-      location: 'Downtown'
-    },
-    {
-      id: 6,
-      title: 'Free Keyboard Piano',
-      price: 0,
-      isFree: true,
-      description: 'Offering free piano',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/6d51c733147c105a3815bef353f402be2428e7c0?width=680',
-      category: 'Music',
-      location: 'Uptown'
-    },
-    {
-      id: 7,
-      title: 'Gaming Chair',
-      price: 29,
-      isFree: false,
-      description: 'Excellent condition MacBook Pro with M2 chip, 16GB RAM, 512GB SSD. Perfect for professionals and creatives.',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/e02e1d1f76b62041d701daa7c28e011c6fde0179?width=680',
-      category: 'Furniture',
-      location: 'Midtown'
-    },
-    {
-      id: 8,
-      title: '2 month baby clothes',
-      price: 5,
-      isFree: false,
-      description: 'Some baby clothes, only wore a few times',
-      image: 'https://api.builder.io/api/v1/image/assets/TEMP/4bf4a2753370a62bad96ebf36ec215a97267ac84?width=680',
-      category: 'Clothing',
-      location: 'Uptown'
+  // Load listings on component mount
+  useEffect(() => {
+    loadCurrentUser();
+    loadListings();
+    loadMyListings();
+    loadCartCount();
+  }, []);
+
+  // Load current user from token
+  const loadCurrentUser = () => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (token) {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        console.log('Current user payload:', payload);
+        setCurrentUserId(payload.sub);
+      }
+    } catch (err) {
+      console.error('Error loading current user:', err);
     }
-  ];
+  };
 
-  const categories = ['Electronics', 'Furniture', 'Clothing', 'Supplies', 'Music'];
-  const locations = ['Downtown', 'Uptown', 'Midtown'];
+  const loadListings = async () => {
+    try {
+      setLoading(true);
+      const response = await marketService.getListings();
+      const listingsArray = response.listings || [];
+      
+      console.log('All listings:', listingsArray);
+      setListings(listingsArray);
+      
+    } catch (err) {
+      console.error('Error loading listings:', err);
+      setError(err.message);
+      setListings([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const filteredListings = mockListings.filter(listing => {
-    const matchesSearch = listing.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                        listing.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = !selectedCategory || listing.category === selectedCategory;
-    const matchesLocation = !selectedLocation || listing.location === selectedLocation;
-    const matchesFreeFilter = !freeItemsOnly || listing.isFree;
+  const loadMyListings = async () => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        setMyListings([]);
+        return;
+      }
+      const response = await marketService.getMyListings(token);
+      const myListingsArray = response.listings || [];
+      console.log('My listings (all statuses):', myListingsArray);
+      setMyListings(myListingsArray);
+    } catch (err) {
+      console.error('Error loading my listings:', err);
+      setMyListings([]);
+    }
+  };
+
+  const loadCartCount = async () => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) return;
+      
+      const response = await cartOrderService.getCart(token);
+      const cartItems = response.cart || [];
+      setCartCount(cartItems.length);
+    } catch (err) {
+      console.error('Error loading cart count:', err);
+    }
+  };
+
+  const handleDelete = async (listingID) => {
+    if (!window.confirm('Are you sure you want to delete this listing?')) return;
     
-    return matchesSearch && matchesCategory && matchesLocation && matchesFreeFilter;
-  });
+    try {
+      const token = localStorage.getItem('supabase_token');
+      await marketService.deleteListing(token, listingID);
+      
+      // Refresh listings
+      await Promise.all([loadListings(), loadMyListings()]);
+      alert('Listing deleted successfully!');
+    } catch (err) {
+      console.error('Error deleting listing:', err);
+      alert('Failed to delete listing: ' + err.message);
+    }
+  };
+
+  const categories = ['Electronics',
+    'Furniture', 
+    'Clothing',
+    'Music',
+    'Books',
+    'Sports',
+    'Home & Garden',
+    'Other'];
+  const conditions = ['Excellent',
+    'Very Good',
+    'Good',
+    'Fair',
+    'Poor'];
+
+  const getFilteredListings = () => {
+    let baseListings = listings;
+
+    if (view === 'my-listings') {
+      // Show only user's listings in my-listings view
+      console.log('Filtering my listings. Current user ID:', currentUserId);
+      baseListings = listings.filter(listing => {
+        const isOwnListing = currentUserId && listing.ownerID === currentUserId;
+        console.log(`Listing ${listing.listingID}: ownerID=${listing.ownerID}, currentUserId=${currentUserId}, isOwnListing=${isOwnListing}`);
+        return isOwnListing;
+      });
+      console.log('My listings after filter:', baseListings);
+    } else {
+      // In all listings view, show all listings except user's own
+      baseListings = listings.filter(listing => {
+        const isOwnListing = currentUserId && listing.ownerID === currentUserId;
+        return !isOwnListing;
+      });
+    }
+
+    // Apply search and filter criteria
+    return baseListings.filter(listing => {
+      const matchesSearch = listing.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          listing.description?.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory = !selectedCategory || listing.category === selectedCategory;
+      const matchesCondition = !selectedCondition || listing.condition === selectedCondition;
+      const matchesFreeFilter = !freeItemsOnly || listing.price === 0;
+      
+      return matchesSearch && matchesCategory && matchesCondition && matchesFreeFilter;
+    });
+  };
+
+  const getFilteredSoldListings = () => {
+    const baseListings = myListings.filter(l => l.status === 'sold');
+    return baseListings.filter(listing => {
+      const matchesSearch = listing.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                            listing.description?.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory = !selectedCategory || listing.category === selectedCategory;
+      const matchesCondition = !selectedCondition || listing.condition === selectedCondition;
+      return matchesSearch && matchesCategory && matchesCondition;
+    });
+  };
+
+  const filteredListings = getFilteredListings();
+  const filteredSoldListings = getFilteredSoldListings();
 
   const clearFilters = () => {
     setSelectedCategory('');
-    setSelectedLocation('');
+    setSelectedCondition('');
     setFreeItemsOnly(false);
     setSearchQuery('');
   };
 
-  const addToCart = (listing) => {
-    setCartCount(prev => prev + 1);
-    console.log('Added to cart:', listing.title);
+  const addToCart = async (listing) => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        alert('Please login to add items to cart');
+        return;
+      }
+
+      await cartOrderService.addToCart(token, listing.listingID, 1);
+      setCartCount(prev => prev + 1);
+      console.log('Added to cart:', listing.title);
+      alert('Item added to cart successfully!');
+    } catch (err) {
+      console.error('Error adding to cart:', err);
+      alert('Failed to add item to cart: ' + err.message);
+    }
   };
 
   return (
@@ -152,12 +222,12 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
               width="fixed"
               onClick={() => setView(view === 'my-listings' ? 'all' : 'my-listings')}
             >
-              My Listings
+              {view === 'my-listings' ? 'All Listings' : 'My Listings'}
             </Button>
             <Button
               variant="success"
               width="fixed"
-              onClick={onShowCreateListing}
+              onClick={() => onShowCreateListing(null)}
             >
               Create
             </Button>
@@ -186,7 +256,7 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
             <Dropdown
               label="Category"
               value={selectedCategory}
-              onChange={(value) => setSelectedCategory(value)}
+              onChange={(e) => setSelectedCategory(e.target.value)}
               options={categories.map(category => ({ value: category, label: category }))}
               placeholder="Choose option..."
             />
@@ -194,10 +264,10 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
 
           <div className="filter-group">
             <Dropdown
-              label="Location"
-              value={selectedLocation}
-              onChange={(value) => setSelectedLocation(value)}
-              options={locations.map(location => ({ value: location, label: location }))}
+              label="Condition"
+              value={selectedCondition}
+              onChange={(e) => setSelectedCondition(e.target.value)}
+              options={conditions.map(condition => ({ value: condition, label: condition }))}
               placeholder="Choose option..."
             />
           </div>
@@ -206,7 +276,7 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
             <Checkbox
               label="Free items only"
               checked={freeItemsOnly}
-              onChange={(checked) => setFreeItemsOnly(checked)}
+              onChange={(e) => setFreeItemsOnly(e.target.checked)}
             />
           </div>
 
@@ -223,42 +293,120 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
 
         {/* Product Grid */}
         <section className="product-grid">
-          {filteredListings.map(listing => (
-            <div key={listing.id} className="product-card">
-              <img src={listing.image} alt={listing.title} className="product-image" />
-              
-              <div className="product-header">
-                <h3 className="product-title">{listing.title}</h3>
-                <span className={`product-price ${listing.isFree ? 'free-price' : ''}`}>
-                  {listing.isFree ? 'FREE' : `$${listing.price}`}
-                </span>
-              </div>
-              
-              <p className="product-description">{listing.description}</p>
-              
-              <div className="product-actions">
-                <Button
-                  variant="secondary"
-                  size="medium"
-                  width="flex"
-                  onClick={() => onNavigate('listing-details', listing)}
-                  className="view-details-btn"
-                >
-                  <span className="button-text-nowrap">View Details</span>
-                </Button>
-                <Button
-                  variant="primary"
-                  size="medium"
-                  width="flex"
-                  onClick={() => addToCart(listing)}
-                  className="add-to-cart-btn"
-                >
-                  Add to Cart
-                </Button>
-              </div>
+          {loading ? (
+            <div className="loading">Loading listings...</div>
+          ) : error ? (
+            <div className="error">Error loading listings: {error}</div>
+          ) : filteredListings.length === 0 ? (
+            <div className="no-results">
+              {view === 'my-listings' ? 'You have no listings' : 'No listings found'}
             </div>
-          ))}
+          ) : (
+            filteredListings.map(listing => (
+              <div key={listing.listingID} className="product-card">
+                <img 
+                  src={listing.image_url || 'https://via.placeholder.com/300x200?text=No+Image'} 
+                  alt={listing.title} 
+                  className="product-image" 
+                />
+                
+                <div className="product-header">
+                  <h3 className="product-title">{listing.title}</h3>
+                  <span className={`product-price ${listing.price === 0 ? 'free-price' : ''}`}>
+                    {listing.price === 0 ? 'FREE' : `$${listing.price}`}
+                  </span>
+                </div>
+                
+                <p className="product-description">{listing.description}</p>
+                
+                <div className="product-actions">
+                  {view === 'my-listings' ? (
+                    // My Listings view - Show Edit and Delete buttons
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="medium"
+                        width="flex"
+                        onClick={() => {
+                          console.log('Edit button clicked, listing:', listing);
+                          onShowCreateListing(listing);
+                        }}
+                        className="edit-btn"
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="medium"
+                        width="flex"
+                        onClick={() => handleDelete(listing.listingID)}
+                        className="delete-btn"
+                      >
+                        Delete
+                      </Button>
+                    </>
+                  ) : (
+                    // All Listings view - Show View Details and Add to Cart buttons
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="medium"
+                        width="flex"
+                        onClick={() => onNavigate('listing-details', listing)}
+                        className="view-details-btn"
+                      >
+                        <span className="button-text-nowrap">View Details</span>
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="medium"
+                        width="flex"
+                        onClick={() => addToCart(listing)}
+                        className="add-to-cart-btn"
+                      >
+                        Add to Cart
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
         </section>
+
+        {view === 'my-listings' && (
+          <>
+            <section className="listings-header">
+              <h2 className="listings-title">Sold Listings</h2>
+              <span className="listings-count">{filteredSoldListings.length} items found</span>
+            </section>
+
+            <section className="product-grid">
+              {filteredSoldListings.length === 0 ? (
+                <div className="no-results">No sold listings</div>
+              ) : (
+                filteredSoldListings.map(listing => (
+                  <div key={listing.listingID} className="product-card">
+                    <img 
+                      src={listing.image_url || 'https://via.placeholder.com/300x200?text=No+Image'} 
+                      alt={listing.title} 
+                      className="product-image" 
+                    />
+                    
+                    <div className="product-header">
+                      <h3 className="product-title">{listing.title}</h3>
+                      <span className={`product-price ${listing.price === 0 ? 'free-price' : ''}`}>
+                        {listing.price === 0 ? 'FREE' : `$${listing.price}`}
+                      </span>
+                    </div>
+                    
+                    <p className="product-description">{listing.description}</p>
+                  </div>
+                ))
+              )}
+            </section>
+          </>
+        )}
       </main>
     </div>
   );

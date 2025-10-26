@@ -22,6 +22,7 @@ function App() {
   const [showCreateListing, setShowCreateListing] = useState(false);
   const [showCreateBroadcast, setShowCreateBroadcast] = useState(false);
   const [loading, setLoading] = useState(true); 
+  const [editingListing, setEditingListing] = useState(null);
 
   //Check if user is already logged in on app start
   useEffect(() => {
@@ -78,7 +79,9 @@ function App() {
   };
 
   // Handle pop ups
-  const handleShowCreateListing = () => {
+  const handleShowCreateListing = (listing = null) => {
+    console.log('handleShowCreateListing called with:', listing);
+    setEditingListing(listing); // This will be null for create, or a listing for edit
     setShowCreateListing(true);
   };
 
@@ -87,7 +90,9 @@ function App() {
   };
 
   const handleCloseCreateListing = () => {
+    console.log('Closing create listing, resetting editingListing to null');
     setShowCreateListing(false);
+    setEditingListing(null);
   };
 
   const handleCloseCreateBroadcast = () => {
@@ -96,13 +101,11 @@ function App() {
 
   const handleCreateListing = (listingData) => {
     console.log('New listing created:', listingData);
-    // In a real app, you would send this to an API
     setShowCreateListing(false);
   };
 
   const handleCreateBroadcast = (broadcastData) => {
     console.log('New broadcast created:', broadcastData);
-    // In a real app, you would send this to an API
     setShowCreateBroadcast(false);
   };
 
@@ -168,6 +171,7 @@ function App() {
             <CreateListing
               onClose={handleCloseCreateListing}
               onSubmit={handleCreateListing}
+              editingListing={editingListing}
             />
           )}
           {showCreateBroadcast && (

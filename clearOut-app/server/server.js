@@ -9,14 +9,24 @@ const { createClient } = require('@supabase/supabase-js');
 // Initialize Express
 const app = express();
 app.use(cors());
-app.use(express.json());
 
-// Middleware
+// Body parsers and file upload must be configured before routes
+app.use(express.json({ limit: '100mb' }));
+app.use(express.urlencoded({ limit: '100mb', extended: true }));
+const fileUpload = require('express-fileupload');
+app.use(fileUpload({
+  limits: { fileSize: 50 * 1024 * 1024 },
+  abortOnLimit: true,
+  createParentPath: true
+}));
+
+// Logging middleware (safe for large upload bodies)
 app.use((req, res, next) => {
+  const isUploadRoute = req.url && req.url.includes('/marketplace/upload');
   console.log('🌐 INCOMING REQUEST:', {
     method: req.method,
     url: req.url,
-    body: req.body,
+    body: isUploadRoute ? '[omitted large body]' : req.body,
     time: new Date().toISOString()
   });
   next();
@@ -30,7 +40,13 @@ const supabase = createClient(
 
 // Define routes for use
 const authRoutes = require('./routes/auth');
+const marketplaceRoutes = require('./routes/marketplace');
+const cartOrderRoutes = require('./routes/cartOrder');
+
 app.use('/auth', authRoutes);
+app.use('/marketplace', marketplaceRoutes);
+app.use('/cartOrder', cartOrderRoutes);
+
 
 // Get all users
 app.get('/users', async (req, res) => {
@@ -38,6 +54,7 @@ app.get('/users', async (req, res) => {
   if (error) return res.status(500).json({ error: error.message });
   res.json(data);
 });
+
 
 // Server listen
 const port = process.env.PORT || 5000;
