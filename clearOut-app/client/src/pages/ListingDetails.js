@@ -10,6 +10,7 @@ const ListingDetails = ({ onLogout, onNavigate, listing }) => {
   const [listingData, setListingData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [sellerName, setSellerName] = useState('');
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
@@ -30,6 +31,20 @@ const ListingDetails = ({ onLogout, onNavigate, listing }) => {
       setLoading(false);
     }
   }, [listing]);
+
+  useEffect(() => {
+    const fetchSeller = async () => {
+      try {
+        if (listingData && listingData.ownerID) {
+          const response = await marketService.getUser(listingData.ownerID);
+          setSellerName(response.user?.name || '');
+        }
+      } catch (err) {
+        console.error('Error fetching seller info:', err);
+      }
+    };
+    fetchSeller();
+  }, [listingData]);
 
   const addToCart = async () => {
     try {
@@ -153,13 +168,15 @@ const ListingDetails = ({ onLogout, onNavigate, listing }) => {
 
             <div className="divider"></div>
 
-            {/* Seller information */}
             <div className="seller-section">
               <h3 className="section-title">Seller Information</h3>
               <div className="seller-info">
+                <div className="seller-avatar">
+                  <div className="seller-initials">{sellerName ? sellerName.split(' ').map(n => n[0]).slice(0,2).join('') : (listingData.ownerID || '').toString().slice(0,2).toUpperCase()}</div>
+                </div>
                 <div className="seller-details">
-                  <div className="seller-name">Seller ID: {listingData.ownerID}</div>
-                  <div className="seller-status">Status: {listingData.status || 'Active'}</div>
+                  <div className="seller-name">{sellerName || 'Seller'}</div>
+                  <div className="seller-id">ID: {listingData.ownerID}</div>
                 </div>
               </div>
             </div>
@@ -168,9 +185,9 @@ const ListingDetails = ({ onLogout, onNavigate, listing }) => {
 
             {/* Action buttons */}
             <div className="action-buttons">
-              <Button variant="secondary" className="contact-button">
+              {/* <Button variant="secondary" className="contact-button">
                 Contact Seller
-              </Button>
+              </Button> */}
               <Button variant="primary" className="cart-button" onClick={addToCart}>
                 Add to Cart
               </Button>

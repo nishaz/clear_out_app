@@ -10,13 +10,15 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
   const [activeTab, setActiveTab] = useState('Marketplace');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [selectedLocation, setSelectedLocation] = useState('');
+  const [selectedCondition, setSelectedCondition] = useState('');
   const [freeItemsOnly, setFreeItemsOnly] = useState(false);
   const [view, setView] = useState('all'); // all, my-listings
   const [cartCount, setCartCount] = useState(0);
   const [listings, setListings] = useState([]);
+  const [myListings, setMyListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [currentUserId, setCurrentUserId] = useState(null);
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
@@ -24,26 +26,58 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
 
   // Load listings on component mount
   useEffect(() => {
+    loadCurrentUser();
     loadListings();
+    loadMyListings();
     loadCartCount();
   }, []);
 
-const loadListings = async () => {
-  try {
-    setLoading(true);
-    const response = await marketService.getListings();
-    
-    const listingsArray = response.listings || [];
-    
-    console.log('Listings array:', listingsArray);
-    setListings(listingsArray);
-    
+  // Load current user from token
+  const loadCurrentUser = () => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (token) {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        console.log('Current user payload:', payload);
+        setCurrentUserId(payload.sub);
+      }
+    } catch (err) {
+      console.error('Error loading current user:', err);
+    }
+  };
+
+  const loadListings = async () => {
+    try {
+      setLoading(true);
+      const response = await marketService.getListings();
+      const listingsArray = response.listings || [];
+      
+      console.log('All listings:', listingsArray);
+      setListings(listingsArray);
+      
     } catch (err) {
       console.error('Error loading listings:', err);
       setError(err.message);
       setListings([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadMyListings = async () => {
+    try {
+      const token = localStorage.getItem('supabase_token');
+      if (!token) {
+        setMyListings([]);
+        return;
+      }
+      const response = await marketService.getMyListings(token);
+      const myListingsArray = response.listings || [];
+      console.log('My listings (all statuses):', myListingsArray);
+      setMyListings(myListingsArray);
+    } catch (err) {
+      console.error('Error loading my listings:', err);
+      setMyListings([]);
     }
   };
 
@@ -60,22 +94,85 @@ const loadListings = async () => {
     }
   };
 
-  const categories = ['Electronics', 'Furniture', 'Clothing', 'Supplies', 'Music'];
-  const locations = ['Downtown', 'Uptown', 'Midtown'];
-
-  const filteredListings = (listings || []).filter(listing => {
-    const matchesSearch = listing.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                        listing.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = !selectedCategory || listing.category === selectedCategory;
-    const matchesLocation = !selectedLocation || listing.location === selectedLocation;
-    const matchesFreeFilter = !freeItemsOnly || listing.price === 0;
+  const handleDelete = async (listingID) => {
+    if (!window.confirm('Are you sure you want to delete this listing?')) return;
     
-    return matchesSearch && matchesCategory && matchesLocation && matchesFreeFilter;
-  });
+    try {
+      const token = localStorage.getItem('supabase_token');
+      await marketService.deleteListing(token, listingID);
+      
+      // Refresh listings
+      await Promise.all([loadListings(), loadMyListings()]);
+      alert('Listing deleted successfully!');
+    } catch (err) {
+      console.error('Error deleting listing:', err);
+      alert('Failed to delete listing: ' + err.message);
+    }
+  };
+
+  const categories = ['Electronics',
+    'Furniture', 
+    'Clothing',
+    'Music',
+    'Books',
+    'Sports',
+    'Home & Garden',
+    'Other'];
+  const conditions = ['Excellent',
+    'Very Good',
+    'Good',
+    'Fair',
+    'Poor'];
+
+  const getFilteredListings = () => {
+    let baseListings = listings;
+
+    if (view === 'my-listings') {
+      // Show only user's listings in my-listings view
+      console.log('Filtering my listings. Current user ID:', currentUserId);
+      baseListings = listings.filter(listing => {
+        const isOwnListing = currentUserId && listing.ownerID === currentUserId;
+        console.log(`Listing ${listing.listingID}: ownerID=${listing.ownerID}, currentUserId=${currentUserId}, isOwnListing=${isOwnListing}`);
+        return isOwnListing;
+      });
+      console.log('My listings after filter:', baseListings);
+    } else {
+      // In all listings view, show all listings except user's own
+      baseListings = listings.filter(listing => {
+        const isOwnListing = currentUserId && listing.ownerID === currentUserId;
+        return !isOwnListing;
+      });
+    }
+
+    // Apply search and filter criteria
+    return baseListings.filter(listing => {
+      const matchesSearch = listing.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          listing.description?.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory = !selectedCategory || listing.category === selectedCategory;
+      const matchesCondition = !selectedCondition || listing.condition === selectedCondition;
+      const matchesFreeFilter = !freeItemsOnly || listing.price === 0;
+      
+      return matchesSearch && matchesCategory && matchesCondition && matchesFreeFilter;
+    });
+  };
+
+  const getFilteredSoldListings = () => {
+    const baseListings = myListings.filter(l => l.status === 'sold');
+    return baseListings.filter(listing => {
+      const matchesSearch = listing.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                            listing.description?.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory = !selectedCategory || listing.category === selectedCategory;
+      const matchesCondition = !selectedCondition || listing.condition === selectedCondition;
+      return matchesSearch && matchesCategory && matchesCondition;
+    });
+  };
+
+  const filteredListings = getFilteredListings();
+  const filteredSoldListings = getFilteredSoldListings();
 
   const clearFilters = () => {
     setSelectedCategory('');
-    setSelectedLocation('');
+    setSelectedCondition('');
     setFreeItemsOnly(false);
     setSearchQuery('');
   };
@@ -124,12 +221,12 @@ const loadListings = async () => {
               width="fixed"
               onClick={() => setView(view === 'my-listings' ? 'all' : 'my-listings')}
             >
-              My Listings
+              {view === 'my-listings' ? 'All Listings' : 'My Listings'}
             </Button>
             <Button
               variant="success"
               width="fixed"
-              onClick={onShowCreateListing}
+              onClick={() => onShowCreateListing(null)}
             >
               Create
             </Button>
@@ -158,7 +255,7 @@ const loadListings = async () => {
             <Dropdown
               label="Category"
               value={selectedCategory}
-              onChange={(value) => setSelectedCategory(value)}
+              onChange={(e) => setSelectedCategory(e.target.value)}
               options={categories.map(category => ({ value: category, label: category }))}
               placeholder="Choose option..."
             />
@@ -166,10 +263,10 @@ const loadListings = async () => {
 
           <div className="filter-group">
             <Dropdown
-              label="Location"
-              value={selectedLocation}
-              onChange={(value) => setSelectedLocation(value)}
-              options={locations.map(location => ({ value: location, label: location }))}
+              label="Condition"
+              value={selectedCondition}
+              onChange={(e) => setSelectedCondition(e.target.value)}
+              options={conditions.map(condition => ({ value: condition, label: condition }))}
               placeholder="Choose option..."
             />
           </div>
@@ -178,7 +275,7 @@ const loadListings = async () => {
             <Checkbox
               label="Free items only"
               checked={freeItemsOnly}
-              onChange={(checked) => setFreeItemsOnly(checked)}
+              onChange={(e) => setFreeItemsOnly(e.target.checked)}
             />
           </div>
 
@@ -200,7 +297,9 @@ const loadListings = async () => {
           ) : error ? (
             <div className="error">Error loading listings: {error}</div>
           ) : filteredListings.length === 0 ? (
-            <div className="no-results">No listings found</div>
+            <div className="no-results">
+              {view === 'my-listings' ? 'You have no listings' : 'No listings found'}
+            </div>
           ) : (
             filteredListings.map(listing => (
               <div key={listing.listingID} className="product-card">
@@ -220,29 +319,93 @@ const loadListings = async () => {
                 <p className="product-description">{listing.description}</p>
                 
                 <div className="product-actions">
-                  <Button
-                    variant="secondary"
-                    size="medium"
-                    width="flex"
-                    onClick={() => onNavigate('listing-details', listing)}
-                    className="view-details-btn"
-                  >
-                    <span className="button-text-nowrap">View Details</span>
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="medium"
-                    width="flex"
-                    onClick={() => addToCart(listing)}
-                    className="add-to-cart-btn"
-                  >
-                    Add to Cart
-                  </Button>
+                  {view === 'my-listings' ? (
+                    // My Listings view - Show Edit and Delete buttons
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="medium"
+                        width="flex"
+                        onClick={() => {
+                          console.log('Edit button clicked, listing:', listing);
+                          onShowCreateListing(listing);
+                        }}
+                        className="edit-btn"
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="medium"
+                        width="flex"
+                        onClick={() => handleDelete(listing.listingID)}
+                        className="delete-btn"
+                      >
+                        Delete
+                      </Button>
+                    </>
+                  ) : (
+                    // All Listings view - Show View Details and Add to Cart buttons
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="medium"
+                        width="flex"
+                        onClick={() => onNavigate('listing-details', listing)}
+                        className="view-details-btn"
+                      >
+                        <span className="button-text-nowrap">View Details</span>
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="medium"
+                        width="flex"
+                        onClick={() => addToCart(listing)}
+                        className="add-to-cart-btn"
+                      >
+                        Add to Cart
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             ))
           )}
         </section>
+
+        {view === 'my-listings' && (
+          <>
+            <section className="listings-header">
+              <h2 className="listings-title">Sold Listings</h2>
+              <span className="listings-count">{filteredSoldListings.length} items found</span>
+            </section>
+
+            <section className="product-grid">
+              {filteredSoldListings.length === 0 ? (
+                <div className="no-results">No sold listings</div>
+              ) : (
+                filteredSoldListings.map(listing => (
+                  <div key={listing.listingID} className="product-card">
+                    <img 
+                      src={listing.image_url || 'https://via.placeholder.com/300x200?text=No+Image'} 
+                      alt={listing.title} 
+                      className="product-image" 
+                    />
+                    
+                    <div className="product-header">
+                      <h3 className="product-title">{listing.title}</h3>
+                      <span className={`product-price ${listing.price === 0 ? 'free-price' : ''}`}>
+                        {listing.price === 0 ? 'FREE' : `$${listing.price}`}
+                      </span>
+                    </div>
+                    
+                    <p className="product-description">{listing.description}</p>
+                  </div>
+                ))
+              )}
+            </section>
+          </>
+        )}
       </main>
     </div>
   );

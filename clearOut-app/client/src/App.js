@@ -9,7 +9,6 @@ import Checkout from './pages/Checkout';
 import CreateListing from './pages/CreateListing';
 import CreateBroadcast from './pages/CreateBroadcast';
 import SellerDashboard from './pages/SellerDashboard';
-import MyListings from './pages/MyListings';
 import ProtectedRoute from './components/protectedRoute';
 import { authService } from './services/authService';
 import './App.css';
@@ -23,6 +22,7 @@ function App() {
   const [showCreateListing, setShowCreateListing] = useState(false);
   const [showCreateBroadcast, setShowCreateBroadcast] = useState(false);
   const [loading, setLoading] = useState(true); 
+  const [editingListing, setEditingListing] = useState(null);
 
   //Check if user is already logged in on app start
   useEffect(() => {
@@ -79,7 +79,9 @@ function App() {
   };
 
   // Handle pop ups
-  const handleShowCreateListing = () => {
+  const handleShowCreateListing = (listing = null) => {
+    console.log('handleShowCreateListing called with:', listing);
+    setEditingListing(listing); // This will be null for create, or a listing for edit
     setShowCreateListing(true);
   };
 
@@ -88,7 +90,9 @@ function App() {
   };
 
   const handleCloseCreateListing = () => {
+    console.log('Closing create listing, resetting editingListing to null');
     setShowCreateListing(false);
+    setEditingListing(null);
   };
 
   const handleCloseCreateBroadcast = () => {
@@ -97,13 +101,11 @@ function App() {
 
   const handleCreateListing = (listingData) => {
     console.log('New listing created:', listingData);
-    // In a real app, you would send this to an API
     setShowCreateListing(false);
   };
 
   const handleCreateBroadcast = (broadcastData) => {
     console.log('New broadcast created:', broadcastData);
-    // In a real app, you would send this to an API
     setShowCreateBroadcast(false);
   };
 
@@ -138,8 +140,6 @@ function App() {
         );
       case 'profile':
         return <Profile onLogout={handleLogout} onNavigate={handleNavigation} />;
-      case 'my-listings':
-        return <MyListings onLogout={handleLogout} onNavigate={handleNavigation} onShowCreateListing={handleShowCreateListing} />;
       case 'home':
       default:
         return (
@@ -169,6 +169,7 @@ function App() {
             <CreateListing
               onClose={handleCloseCreateListing}
               onSubmit={handleCreateListing}
+              editingListing={editingListing}
             />
           )}
           {showCreateBroadcast && (

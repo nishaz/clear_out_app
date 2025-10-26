@@ -10,6 +10,18 @@ const supabase = createClient(
   process.env.supabaseKey
 );
 
+// Storage client with service role key (bypasses RLS)
+const supabaseStorage = createClient(
+  process.env.supabaseUrl,
+  process.env.supabaseServiceRoleKey,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false
+    }
+  }
+);
+
 // Middleware to authenticate user
 const authenticateUser = async (req, res, next) => {
   try {
@@ -60,11 +72,11 @@ router.get('/listings', async (req, res) => {
 // GET /marketplace/listings/:id - Get single listing
 router.get('/listings/:id', async (req, res) => {
   try {
-    const listingId = req.params.id;
+    const listingID = req.params.id;
     const { data, error } = await supabase
       .from('listings')
       .select('*')
-      .eq('listingID', listingId)
+      .eq('listingID', listingID)
       .single();
 
     if (error) throw error;
@@ -78,18 +90,18 @@ router.get('/listings/:id', async (req, res) => {
 // POST /marketplace/cart/add - Add item to cart
 router.post('/cart/add', authenticateUser, async (req, res) => {
   try {
-    const { listingId, quantity } = req.body;
+    const { listingID, quantity } = req.body;
     const userId = req.user.id;
 
-    if (!listingId || !quantity || quantity <= 0) {
-      return res.status(400).json({ error: 'Invalid listingId or quantity' });
+    if (!listingID || !quantity || quantity <= 0) {
+      return res.status(400).json({ error: 'Invalid listingID or quantity' });
     }
 
     // Verify listing exists and stock is sufficient
     const { data: listing, error: listingError } = await supabase
       .from('listings')
       .select('*')
-      .eq('listingID', listingId)
+      .eq('listingID', listingID)
       .single();
     if (listingError || !listing) {
       return res.status(404).json({ error: 'Listing not found' });
@@ -102,9 +114,9 @@ router.post('/cart/add', authenticateUser, async (req, res) => {
       .from('cart_items')
       .upsert({
         user_id: userId,
-        listing_id: listingId,
+        listingID: listingID,
         quantity: quantity
-      }, { onConflict: 'user_id,listing_id' })
+      }, { onConflict: 'user_id,listingID' })
       .select();
     
     if (error) {
@@ -158,11 +170,11 @@ router.get('/cart', authenticateUser, async (req, res) => {
 // POST /marketplace/cart/update - Update cart item quantity
 router.post('/cart/update', authenticateUser, async (req, res) => {
   try {
-    const { listingId, quantity } = req.body;
+    const { listingID, quantity } = req.body;
     const userId = req.user.id;
 
-    if (!listingId || quantity < 0) {
-      return res.status(400).json({ error: 'Invalid listingId or quantity' });
+    if (!listingID || quantity < 0) {
+      return res.status(400).json({ error: 'Invalid listingID or quantity' });
     }
 
     if (quantity <= 0) {
@@ -170,7 +182,7 @@ router.post('/cart/update', authenticateUser, async (req, res) => {
         .from('cart_items')
         .delete()
         .eq('user_id', userId)
-        .eq('listing_id', listingId)
+        .eq('listingID', listingID)
         .select();
       if (error) throw error;
       return res.json({ message: 'Item removed from cart', cartItem: data });
@@ -179,7 +191,7 @@ router.post('/cart/update', authenticateUser, async (req, res) => {
     const { data: listing, error: listingError } = await supabase
       .from('listings')
       .select('*')
-      .eq('listingID', listingId)
+      .eq('listingID', listingID)
       .single();
     if (listingError || !listing) {
       return res.status(404).json({ error: 'Listing not found' });
@@ -192,7 +204,7 @@ router.post('/cart/update', authenticateUser, async (req, res) => {
       .from('cart_items')
       .update({ quantity })
       .eq('user_id', userId)
-      .eq('listing_id', listingId)
+      .eq('listingID', listingID)
       .select();
     
     if (error) {
@@ -210,18 +222,18 @@ router.post('/cart/update', authenticateUser, async (req, res) => {
 // POST /marketplace/cart/remove - Remove item from cart
 router.post('/cart/remove', authenticateUser, async (req, res) => {
   try {
-    const { listingId } = req.body;
+    const { listingID } = req.body;
     const userId = req.user.id;
 
-    if (!listingId) {
-      return res.status(400).json({ error: 'Invalid listingId' });
+    if (!listingID) {
+      return res.status(400).json({ error: 'Invalid listingID' });
     }
 
     const { data, error } = await supabase
       .from('cart_items')
       .delete()
       .eq('user_id', userId)
-      .eq('listing_id', listingId)
+      .eq('listingID', listingID)
       .select();
     
     if (error) {
@@ -302,7 +314,7 @@ router.post('/checkout', authenticateUser, async (req, res) => {
         orderId: order.orderID,
         sellerId,
         totalAmount,
-        items: items.map(i => ({ listingId: i.listing_id, price: i.listings.price, quantity: i.quantity })),
+        items: items.map(i => ({ listingID: i.listingID, price: i.listings.price, quantity: i.quantity })),
         paynow_qr_url: items[0].listings.paynow_qr_url,
         paynow_recipient: items[0].listings.paynow_recipient
       });
@@ -408,6 +420,12 @@ router.get('/sales', authenticateUser, async (req, res) => {
 // Listings CRUD and My Listings
 router.post('/listings', authenticateUser, async (req, res) => {
   try {
+    // Since we're using FormData, the listing data is in req.body.listingData as a JSON string
+    let listingData = {};
+    if (req.body.listingData) {
+      listingData = JSON.parse(req.body.listingData);
+    }
+
     const {
       title,
       description,
@@ -417,10 +435,43 @@ router.post('/listings', authenticateUser, async (req, res) => {
       category,
       paynow_qr_url,
       paynow_recipient
-    } = req.body;
+    } = Object.keys(listingData).length ? listingData : (req.body || {});
     if (!title || !description || (!price && price !== 0) || quantity == null || !condition || !category) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
+
+    let image_url = null;
+
+     // Handle image upload if files are present
+    if (req.files && req.files.image) {
+      const file = req.files.image;
+      
+      // Check file size
+      if (file.size > 50 * 1024 * 1024) {
+        return res.status(413).json({ error: 'Image file too large. Maximum size is 50MB.' });
+      }
+
+      const fileName = `${Date.now()}-${file.name}`;
+      
+      const { data, error } = await supabaseStorage.storage
+        .from('listing-images')
+        .upload(fileName, file.data, {
+          contentType: file.mimetype
+        });
+
+      if (error) {
+        console.error('Supabase upload error:', error);
+        throw error;
+      }
+
+      const { data: { publicUrl } } = supabaseStorage.storage
+        .from('listing-images')
+        .getPublicUrl(fileName);
+
+      image_url = publicUrl;
+      console.log('Image uploaded successfully:', image_url);
+    }
+
     const { data, error } = await supabase
       .from('listings')
       .insert({
@@ -433,7 +484,8 @@ router.post('/listings', authenticateUser, async (req, res) => {
         ownerID: req.user.id,
         status: 'active',
         paynow_qr_url: paynow_qr_url || null,
-        paynow_recipient: paynow_recipient || null
+        paynow_recipient: paynow_recipient || null,
+        image_url: image_url || null
       })
       .select()
       .single();
@@ -447,27 +499,101 @@ router.post('/listings', authenticateUser, async (req, res) => {
 
 router.put('/listings/:id', authenticateUser, async (req, res) => {
   try {
-    const listingId = req.params.id;
-    // Ensure listing belongs to user
-    const { data: listing, error: getErr } = await supabase
-      .from('listings')
-      .select('ownerID')
-      .eq('listingID', listingId)
-      .single();
-    if (getErr || !listing) return res.status(404).json({ error: 'Listing not found' });
-    if (listing.ownerID !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
+    const listingID = req.params.id;
+    
+    console.log('🔄 Updating listing:', listingID);
+    console.log('Request body:', req.body);
+    console.log('Request files:', req.files ? Object.keys(req.files) : 'No files');
 
-    const allowed = ['title','description','price','quantity','condition','category','status','paynow_qr_url','paynow_recipient'];
-    const updateData = {};
-    for (const key of allowed) if (key in req.body) updateData[key] = req.body[key];
+    // Verify ownership and get current image
+    const { data: existingListing, error: getErr } = await supabase
+      .from('listings')
+      .select('ownerID, image_url')
+      .eq('listingID', listingID)
+      .single();
+      
+    if (getErr || !existingListing) return res.status(404).json({ error: 'Listing not found' });
+    if (existingListing.ownerID !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
+
+    // Parse FormData
+    let listingData = {};
+    if (req.body.listingData) {
+      listingData = JSON.parse(req.body.listingData);
+    }
+
+    const {
+      title,
+      description,
+      price,
+      quantity,
+      condition,
+      category,
+      paynow_qr_url,
+      paynow_recipient
+    } = listingData;
+
+    let image_url = existingListing.image_url;
+
+    // Handle image upload if new file is provided
+    if (req.files && req.files.image) {
+      const file = req.files.image;
+      
+      // Delete old image if exists
+      if (existingListing.image_url) {
+        const oldFileName = existingListing.image_url.split('/').pop();
+        await supabaseStorage.storage
+          .from('listing-images')
+          .remove([oldFileName]);
+      }
+
+      // Upload new image
+      const fileName = `${Date.now()}-${file.name}`;
+      
+      const { data, error } = await supabaseStorage.storage
+        .from('listing-images')
+        .upload(fileName, file.data, {
+          contentType: file.mimetype
+        });
+
+      if (error) {
+        console.error('Supabase upload error:', error);
+        throw error;
+      }
+
+      const { data: { publicUrl } } = supabaseStorage.storage
+        .from('listing-images')
+        .getPublicUrl(fileName);
+
+      image_url = publicUrl;
+      console.log('Image updated successfully:', image_url);
+    }
+
+    const updateData = {
+      title,
+      description,
+      price,
+      quantity,
+      condition,
+      category,
+      paynow_qr_url: paynow_qr_url || null,
+      paynow_recipient: paynow_recipient || null,
+      image_url,
+      updated_at: new Date().toISOString()
+    };
+
+    console.log('💾 Updating with data:', updateData);
 
     const { data, error } = await supabase
       .from('listings')
       .update(updateData)
-      .eq('listingID', listingId)
-      .select()
-      .single();
+      .eq('listingID', listingID)
+
     if (error) throw error;
+    
+    if (!data) {
+      return res.json({ message: 'Listing updated successfully' });
+    }
+    
     res.json({ listing: data });
   } catch (error) {
     console.error('Update listing error:', error);
@@ -477,21 +603,34 @@ router.put('/listings/:id', authenticateUser, async (req, res) => {
 
 router.delete('/listings/:id', authenticateUser, async (req, res) => {
   try {
-    const listingId = req.params.id;
+    const listingID = req.params.id;
+    
+    // Verify listing exists and get image URL
     const { data: listing, error: getErr } = await supabase
       .from('listings')
-      .select('ownerID')
-      .eq('listingID', listingId)
+      .select('ownerID, image_url')
+      .eq('listingID', listingID)
       .single();
+      
     if (getErr || !listing) return res.status(404).json({ error: 'Listing not found' });
     if (listing.ownerID !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
 
-    // Soft delete for safety
+    // Delete image from storage if exists
+    if (listing.image_url) {
+      const fileName = listing.image_url.split('/').pop();
+      await supabaseStorage.storage
+        .from('listing-images')
+        .remove([fileName]);
+    }
+
+    // Delete the listing
     const { error } = await supabase
       .from('listings')
-      .update({ status: 'deleted' })
-      .eq('listingID', listingId);
+      .delete()
+      .eq('listingID', listingID);
+
     if (error) throw error;
+
     res.json({ success: true });
   } catch (error) {
     console.error('Delete listing error:', error);
@@ -511,6 +650,29 @@ router.get('/my-listings', authenticateUser, async (req, res) => {
   } catch (error) {
     console.error('My listings error:', error);
     res.status(500).json({ error: 'Failed to fetch your listings' });
+  }
+});
+
+// GET /marketplace/user/:id - Get public user info
+router.get('/user/:id', async (req, res) => {
+  try {
+    const userId = req.params.id;
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, name')
+      .eq('id', userId)
+      .single();
+    if (error) {
+      console.error('Error fetching user:', error);
+      return res.status(500).json({ error: error.message });
+    }
+    if (!data) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    res.json({ user: data });
+  } catch (error) {
+    console.error('User endpoint error:', error);
+    res.status(500).json({ error: 'Failed to fetch user' });
   }
 });
 

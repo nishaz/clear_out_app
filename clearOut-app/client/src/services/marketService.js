@@ -25,33 +25,62 @@ export const marketService = {
     return await response.json();
   },
 
-  // Create a new listing
-  async createListing(token, listing) {
-    const response = await fetch(`${API_BASE_URL}/marketplace/listings`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify(listing)
-    });
+  // Get public user info by id for listing display
+  async getUser(userId) {
+    const response = await fetch(`${API_BASE_URL}/marketplace/user/${userId}`);
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to create listing');
+      const error = await response.json().catch(() => ({ error: 'Failed to fetch user' }));
+      throw new Error(error.error || 'Failed to fetch user');
     }
     return await response.json();
   },
 
-  // Update an existing listing
-  async updateListing(token, listingId, updates) {
-    const response = await fetch(`${API_BASE_URL}/marketplace/listings/${listingId}`, {
+  // Create listing with image (using FormData)
+  async createListing(token, listingData, imageFile = null) {
+    const formData = new FormData();
+    
+    // Append all listing data as JSON
+    formData.append('listingData', JSON.stringify(listingData));
+    
+    // Append image file if exists
+    if (imageFile) {
+      formData.append('image', imageFile); // Send the actual File object
+    }
+
+    const response = await fetch(`${API_BASE_URL}/marketplace/listings`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`
+        // Don't set Content-Type - let browser set it with boundary
+      },
+      body: formData
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to create listing');
+    }
+
+    return await response.json();
+  },
+
+  // Update listing
+  async updateListing(token, listingID, updates, imageFile = null) {
+    const formData = new FormData();
+    formData.append('listingData', JSON.stringify(updates));
+    
+    if (imageFile) {
+      formData.append('image', imageFile);
+    }
+
+    const response = await fetch(`${API_BASE_URL}/marketplace/listings/${listingID}`, {
       method: 'PUT',
       headers: {
-        'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
       },
-      body: JSON.stringify(updates)
+      body: formData
     });
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Failed to update listing');
@@ -60,8 +89,8 @@ export const marketService = {
   },
 
   // Delete a listing
-  async deleteListing(token, listingId) {
-    const response = await fetch(`${API_BASE_URL}/marketplace/listings/${listingId}`, {
+  async deleteListing(token, listingID) {
+    const response = await fetch(`${API_BASE_URL}/marketplace/listings/${listingID}`, {
       method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${token}`
@@ -89,14 +118,14 @@ export const marketService = {
   },
 
   // Add item to cart
-  async addToCart(token, listingId, quantity) {
+  async addToCart(token, listingID, quantity) {
     const response = await fetch(`${API_BASE_URL}/marketplace/cart/add`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
       },
-      body: JSON.stringify({ listingId, quantity })
+      body: JSON.stringify({ listingID, quantity })
     });
 
     if (!response.ok) {
@@ -124,14 +153,14 @@ export const marketService = {
   },
 
   // Update cart item quantity
-  async updateCartItem(token, listingId, quantity) {
+  async updateCartItem(token, listingID, quantity) {
     const response = await fetch(`${API_BASE_URL}/marketplace/cart/update`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
       },
-      body: JSON.stringify({ listingId, quantity })
+      body: JSON.stringify({ listingID, quantity })
     });
 
     if (!response.ok) {
@@ -143,14 +172,14 @@ export const marketService = {
   },
 
   // Remove item from cart
-  async removeFromCart(token, listingId) {
+  async removeFromCart(token, listingID) {
     const response = await fetch(`${API_BASE_URL}/marketplace/cart/remove`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
       },
-      body: JSON.stringify({ listingId })
+      body: JSON.stringify({ listingID })
     });
 
     if (!response.ok) {

@@ -41,7 +41,7 @@ const Cart = ({ onLogout, onNavigate }) => {
     }
   };
 
-  const updateQuantity = async (listingId, newQuantity) => {
+  const updateQuantity = async (listingID, newQuantity) => {
     try {
       const token = localStorage.getItem('supabase_token');
       if (!token) {
@@ -50,14 +50,14 @@ const Cart = ({ onLogout, onNavigate }) => {
       }
 
       if (newQuantity <= 0) {
-        await removeItem(listingId);
+        await removeItem(listingID);
         return;
       }
 
-      await marketService.updateCartItem(token, listingId, newQuantity);
+      await marketService.updateCartItem(token, listingID, newQuantity);
       setCartItems(items =>
         items.map(item =>
-          item.listing_id === listingId ? { ...item, quantity: newQuantity } : item
+          item.listingID === listingID ? { ...item, quantity: newQuantity } : item
         )
       );
     } catch (err) {
@@ -66,7 +66,7 @@ const Cart = ({ onLogout, onNavigate }) => {
     }
   };
 
-  const removeItem = async (listingId) => {
+  const removeItem = async (listingID) => {
     try {
       const token = localStorage.getItem('supabase_token');
       if (!token) {
@@ -74,8 +74,8 @@ const Cart = ({ onLogout, onNavigate }) => {
         return;
       }
 
-      await marketService.removeFromCart(token, listingId);
-      setCartItems(items => items.filter(item => item.listing_id !== listingId));
+      await marketService.removeFromCart(token, listingID);
+      setCartItems(items => items.filter(item => item.listingID !== listingID));
     } catch (err) {
       console.error('Error removing item:', err);
       alert('Failed to remove item: ' + err.message);
@@ -145,21 +145,21 @@ const Cart = ({ onLogout, onNavigate }) => {
                   <div className="item-actions">
                     <button 
                       className="remove-btn"
-                      onClick={() => removeItem(item.listing_id)}
+                      onClick={() => removeItem(item.listingID)}
                     >
                       Remove
                     </button>
                     <div className="quantity-controls">
                       <button 
                         className="quantity-btn"
-                        onClick={() => updateQuantity(item.listing_id, item.quantity - 1)}
+                        onClick={() => updateQuantity(item.listingID, item.quantity - 1)}
                       >
                         -
                       </button>
                       <span className="quantity">{item.quantity}</span>
                       <button 
                         className="quantity-btn"
-                        onClick={() => updateQuantity(item.listing_id, item.quantity + 1)}
+                        onClick={() => updateQuantity(item.listingID, item.quantity + 1)}
                       >
                         +
                       </button>
