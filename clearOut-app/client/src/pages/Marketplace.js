@@ -4,6 +4,7 @@ import Button from '../components/Button';
 import Dropdown from '../components/Dropdown';
 import Checkbox from '../components/Checkbox';
 import { marketService } from '../services/marketService';
+import { cartOrderService } from '../services/cartOrderService';
 import '../styles/Marketplace.css';
 
 const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
@@ -86,7 +87,7 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
       const token = localStorage.getItem('supabase_token');
       if (!token) return;
       
-      const response = await marketService.getCart(token);
+      const response = await cartOrderService.getCart(token);
       const cartItems = response.cart || [];
       setCartCount(cartItems.length);
     } catch (err) {
@@ -185,7 +186,7 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
         return;
       }
 
-      await marketService.addToCart(token, listing.listingID, 1);
+      await cartOrderService.addToCart(token, listing.listingID, 1);
       setCartCount(prev => prev + 1);
       console.log('Added to cart:', listing.title);
       alert('Item added to cart successfully!');

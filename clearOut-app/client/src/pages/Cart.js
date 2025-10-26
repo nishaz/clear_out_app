@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import Input from '../components/Input';
-import { marketService } from '../services/marketService';
+import { cartOrderService } from '../services/cartOrderService';
 import '../styles/Cart.css';
 
 const Cart = ({ onLogout, onNavigate }) => {
@@ -30,7 +30,7 @@ const Cart = ({ onLogout, onNavigate }) => {
         return;
       }
 
-      const response = await marketService.getCart(token);
+      const response = await cartOrderService.getCart(token);
       const items = response.cart || [];
       setCartItems(items);
     } catch (err) {
@@ -54,7 +54,7 @@ const Cart = ({ onLogout, onNavigate }) => {
         return;
       }
 
-      await marketService.updateCartItem(token, listingID, newQuantity);
+      await cartOrderService.updateCartItem(token, listingID, newQuantity);
       setCartItems(items =>
         items.map(item =>
           item.listingID === listingID ? { ...item, quantity: newQuantity } : item
@@ -74,7 +74,7 @@ const Cart = ({ onLogout, onNavigate }) => {
         return;
       }
 
-      await marketService.removeFromCart(token, listingID);
+      await cartOrderService.removeFromCart(token, listingID);
       setCartItems(items => items.filter(item => item.listingID !== listingID));
     } catch (err) {
       console.error('Error removing item:', err);

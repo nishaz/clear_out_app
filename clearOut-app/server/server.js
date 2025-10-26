@@ -41,9 +41,11 @@ const supabase = createClient(
 // Define routes for use
 const authRoutes = require('./routes/auth');
 const marketplaceRoutes = require('./routes/marketplace');
+const cartOrderRoutes = require('./routes/cartOrder');
 
 app.use('/auth', authRoutes);
 app.use('/marketplace', marketplaceRoutes);
+app.use('/cartOrder', cartOrderRoutes);
 
 
 // Get all users

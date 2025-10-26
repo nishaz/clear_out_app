@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import { marketService } from '../services/marketService';
+import { cartOrderService } from '../services/cartOrderService';
 import '../styles/ListingDetails.css';
 
 const ListingDetails = ({ onLogout, onNavigate, listing }) => {
@@ -54,7 +55,7 @@ const ListingDetails = ({ onLogout, onNavigate, listing }) => {
         return;
       }
 
-      await marketService.addToCart(token, listingData.listingID, 1);
+      await cartOrderService.addToCart(token, listingData.listingID, 1);
       alert('Item added to cart successfully!');
     } catch (err) {
       console.error('Error adding to cart:', err);

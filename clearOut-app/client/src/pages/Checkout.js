@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import Input from '../components/Input';
-import { marketService } from '../services/marketService';
+import { cartOrderService } from '../services/cartOrderService';
 import '../styles/Checkout.css';
 
 const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
@@ -33,7 +33,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
         return;
       }
 
-      const response = await marketService.getCart(token);
+      const response = await cartOrderService.getCart(token);
       const items = response.cart || [];
       setCartItems(items);
     } catch (err) {
@@ -78,7 +78,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
       }
 
       // Create orders from cart
-      const response = await marketService.checkout(token);
+      const response = await cartOrderService.checkout(token);
       setOrders(response.orders || []);
       
       alert('Orders created successfully! Please proceed with PayNow payment.');
@@ -98,7 +98,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
         return;
       }
 
-      await marketService.markBuyerPaid(token, orderId);
+      await cartOrderService.markBuyerPaid(token, orderId);
       alert('Payment marked successfully! Seller will confirm soon.');
       onNavigate('dashboard');
     } catch (err) {
