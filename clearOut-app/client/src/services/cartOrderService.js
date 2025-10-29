@@ -1,5 +1,25 @@
 const API_BASE_URL = 'http://localhost:5000';
 
+// Helper function to safely parse error responses
+async function parseErrorResponse(response) {
+  const contentType = response.headers.get('content-type');
+  
+  if (contentType && contentType.includes('application/json')) {
+    try {
+      const error = await response.json();
+      return error.error || `Server error: ${response.status} ${response.statusText}`;
+    } catch (parseError) {
+      console.error('Failed to parse JSON error response:', parseError);
+      return `Server error: ${response.status} ${response.statusText}`;
+    }
+  } else {
+    // Not JSON, read as text
+    const text = await response.text();
+    console.error('Non-JSON error response:', text.substring(0, 200));
+    return `Server error: ${response.status} ${response.statusText}`;
+  }
+}
+
 export const cartOrderService = {
 
     // Add item to cart
@@ -14,8 +34,8 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to add item to cart');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();
@@ -30,8 +50,8 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to fetch cart');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();
@@ -49,8 +69,8 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to update cart item');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();
@@ -68,8 +88,27 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to remove item from cart');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
+    }
+
+    return await response.json();
+  },
+
+  // Process Stripe payment (mock)
+  async processStripePayment(token, paymentData) {
+    const response = await fetch(`${API_BASE_URL}/cartOrder/stripe/payment-intent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(paymentData)
+    });
+
+    if (!response.ok) {
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();
@@ -86,8 +125,8 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to process checkout');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();
@@ -104,8 +143,8 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to mark order as paid');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();
@@ -123,8 +162,8 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to confirm order');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();
@@ -142,8 +181,8 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to reject order');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();
@@ -158,8 +197,8 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to fetch orders');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();
@@ -174,8 +213,8 @@ export const cartOrderService = {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to fetch sales');
+      const errorMessage = await parseErrorResponse(response);
+      throw new Error(errorMessage);
     }
 
     return await response.json();

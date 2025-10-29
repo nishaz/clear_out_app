@@ -4,6 +4,15 @@ const { createClient } = require('@supabase/supabase-js');
 
 const router = express.Router();
 
+// Optional Stripe integration - only load if package is installed
+let stripe = null;
+try {
+  const stripeModule = require('stripe');
+  stripe = stripeModule(process.env.STRIPE_SECRET_KEY || 'sk_test_mock_key_for_demonstration');
+} catch (err) {
+  console.log('Stripe module not installed, using mock mode');
+}
+
 // Initialize Supabase client for auth
 const supabase = createClient(
   process.env.supabaseUrl,
@@ -192,10 +201,59 @@ router.post('/cart/remove', authenticateUser, async (req, res) => {
   }
 });
 
+// POST /marketplace/stripe/payment-intent - Create a mock Stripe PaymentIntent
+router.post('/stripe/payment-intent', authenticateUser, async (req, res) => {
+  try {
+    const { amount, currency, cardNumber, cardExpiry, cardCVC, cardName, cardZip } = req.body;
+    
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ error: 'Invalid payment amount' });
+    }
+
+    // Mock card validation
+    if (!cardNumber || cardNumber.replace(/\s/g, '').length < 16) {
+      return res.status(400).json({ error: 'Invalid card number' });
+    }
+
+    if (!cardExpiry || !cardCVC || !cardName) {
+      return res.status(400).json({ error: 'Missing required card details' });
+    }
+
+    // Mock payment processing - simulate Stripe API call
+    // In a real implementation, you would use:
+    // const paymentIntent = await stripe.paymentIntents.create({
+    //   amount: amount,
+    //   currency: currency || 'sgd',
+    //   metadata: { integration_check: 'accept_a_payment' }
+    // });
+
+    // Mock successful payment
+    const mockPaymentIntent = {
+      id: 'pi_mock_' + Date.now(),
+      amount: amount,
+      currency: currency || 'sgd',
+      status: 'succeeded',
+      client_secret: 'pi_mock_secret_' + Date.now()
+    };
+
+    res.json({
+      success: true,
+      paymentIntent: mockPaymentIntent,
+      message: 'Payment processed successfully (mock)'
+    });
+  } catch (error) {
+    console.error('Stripe payment intent error:', error);
+    res.status(500).json({ error: 'Failed to create payment intent' });
+  }
+});
+
 // POST /marketplace/checkout - Create orders from cart
 router.post('/checkout', authenticateUser, async (req, res) => {
   try {
+    console.log('🛒 CHECKOUT: Starting checkout process');
     const userId = req.user.id;
+    console.log('🛒 CHECKOUT: User ID:', userId);
+    
     // Get cart items with listing details
     const { data: cartItems, error: cartError } = await supabase
       .from('cart_items')
@@ -212,10 +270,20 @@ router.post('/checkout', authenticateUser, async (req, res) => {
       `)
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
-    if (cartError) throw cartError;
+    
+    console.log('🛒 CHECKOUT: Cart items query result:', { cartItems, cartError });
+    
+    if (cartError) {
+      console.error('🛒 CHECKOUT: Cart query error:', cartError);
+      throw cartError;
+    }
+    
     if (!cartItems || cartItems.length === 0) {
+      console.log('🛒 CHECKOUT: Cart is empty');
       return res.status(400).json({ error: 'Cart is empty' });
     }
+
+    console.log('🛒 CHECKOUT: Processing', cartItems.length, 'cart items');
 
     const ordersBySeller = {};
     cartItems.forEach(item => {
@@ -224,8 +292,12 @@ router.post('/checkout', authenticateUser, async (req, res) => {
       ordersBySeller[sellerId].push(item);
     });
 
+    console.log('🛒 CHECKOUT: Orders by seller:', Object.keys(ordersBySeller));
+
     const createdOrders = [];
     for (const [sellerId, items] of Object.entries(ordersBySeller)) {
+      console.log('🛒 CHECKOUT: Processing seller:', sellerId, 'with', items.length, 'items');
+      
       let totalAmount = 0;
       let totalQuantity = 0;
       items.forEach(item => {
@@ -233,10 +305,12 @@ router.post('/checkout', authenticateUser, async (req, res) => {
         totalQuantity += item.quantity;
       });
 
+      console.log('🛒 CHECKOUT: Creating order for seller', sellerId, '- Amount:', totalAmount, 'Quantity:', totalQuantity);
+
       const { data: order, error: orderError } = await supabase
         .from('order')
         .insert({
-          listingID: items[0].listings.listingID,
+          listingiD: items[0].listings.listingID,
           buyerID: userId,
           status: 'completed',
           total_amount: totalAmount,
@@ -244,7 +318,13 @@ router.post('/checkout', authenticateUser, async (req, res) => {
         })
         .select()
         .single();
-      if (orderError) throw orderError;
+      
+      console.log('🛒 CHECKOUT: Order creation result:', { order, orderError });
+      
+      if (orderError) {
+        console.error('🛒 CHECKOUT: Order creation error:', orderError);
+        throw orderError;
+      }
 
       // decrement inventory
       const newQuantity = Math.max(0, items[0].listings.quantity - totalQuantity);
@@ -255,7 +335,7 @@ router.post('/checkout', authenticateUser, async (req, res) => {
       if (inventoryError) console.warn('Warning: Could not update inventory:', inventoryError);
 
       createdOrders.push({
-        orderId: order.orderID,
+        orderId: order.orderID || order.id, // Fix: use correct field name
         sellerId,
         totalAmount,
         items: items.map(i => ({ listingID: i.listingID, price: i.listings.price, quantity: i.quantity })),
@@ -273,6 +353,8 @@ router.post('/checkout', authenticateUser, async (req, res) => {
 
     const data = createdOrders;
     
+    console.log('🛒 CHECKOUT: Successfully created', createdOrders.length, 'orders');
+    
     res.json({ 
       message: 'Orders created successfully', 
       orders: data,
@@ -285,7 +367,7 @@ router.post('/checkout', authenticateUser, async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Checkout endpoint error:', error);
+    console.error('🛒 CHECKOUT: Checkout endpoint error:', error);
     res.status(500).json({ error: 'Failed to process checkout' });
   }
 });
