@@ -326,13 +326,55 @@ router.post('/checkout', authenticateUser, async (req, res) => {
         throw orderError;
       }
 
-      // decrement inventory
-      const newQuantity = Math.max(0, items[0].listings.quantity - totalQuantity);
-      const { error: inventoryError } = await supabase
-        .from('listings')
-        .update({ quantity: newQuantity })
-        .eq('listingID', items[0].listings.listingID);
-      if (inventoryError) console.warn('Warning: Could not update inventory:', inventoryError);
+      // Update listing status to 'sold' and decrement inventory for all unique listings in this order
+      const listingUpdates = {};
+      items.forEach(item => {
+        const listingID = item.listings.listingID;
+        if (!listingUpdates[listingID]) {
+          listingUpdates[listingID] = { quantityOrdered: 0 };
+        }
+        listingUpdates[listingID].quantityOrdered += item.quantity;
+      });
+
+      // Process each unique listing
+      for (const [listingID, updateInfo] of Object.entries(listingUpdates)) {
+        // Get current listing to check quantity
+        const { data: currentListing, error: getListingError } = await supabase
+          .from('listings')
+          .select('quantity')
+          .eq('listingID', listingID)
+          .single();
+
+        if (getListingError) {
+          console.warn('Warning: Could not fetch listing', listingID, 'for update:', getListingError);
+          continue;
+        }
+
+        // Update status to 'sold'
+        const { error: statusError } = await supabase
+          .from('listings')
+          .update({ status: 'sold' })
+          .eq('listingID', listingID);
+        
+        if (statusError) {
+          console.warn('Warning: Could not update listing status to sold for listingID:', listingID, statusError);
+        } else {
+          console.log('✅ Updated listing', listingID, 'status to sold');
+        }
+
+        // Decrement inventory
+        const newQuantity = Math.max(0, (currentListing.quantity || 0) - updateInfo.quantityOrdered);
+        const { error: inventoryError } = await supabase
+          .from('listings')
+          .update({ quantity: newQuantity })
+          .eq('listingID', listingID);
+        
+        if (inventoryError) {
+          console.warn('Warning: Could not update inventory for listingID:', listingID, inventoryError);
+        } else {
+          console.log('✅ Updated listing', listingID, 'inventory to', newQuantity);
+        }
+      }
 
       createdOrders.push({
         orderId: order.orderID || order.id, // Fix: use correct field name
