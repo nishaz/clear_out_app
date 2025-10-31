@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Dropdown from '../../../../Dropdown';
 import Input from '../../../../Input';
 import Button from '../../../../Button';
+import { supabase } from '../../../../../services/supabaseClient';
 import '../../../AdminComponents.css';
 
 const NotifyUser = ({ userId, listingId, defaultMessage = '' }) => {
@@ -16,31 +17,24 @@ const NotifyUser = ({ userId, listingId, defaultMessage = '' }) => {
 
   const sendNotification = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/admin/notify-user', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          userId,
-          listingId,
+      // Create notification in database
+      const { data, error } = await supabase
+        .from('notifications')
+        .insert({
+          user_id: userId,
+          listing_id: listingId,
           message: notificationMessage,
-          type: notificationType
-        }),
-      });
+          type: notificationType,
+          created_at: new Date().toISOString()
+        });
 
-      if (response.ok) {
-        alert('Notification sent successfully');
-        setNotificationMessage('');
-      } else {
-        const error = await response.json();
-        alert('Error: ' + error.error);
-      }
+      if (error) throw error;
+
+      alert('Notification sent successfully');
+      setNotificationMessage('');
     } catch (error) {
       console.error('Error sending notification:', error);
-      alert('Error sending notification');
+      alert('Error sending notification: ' + error.message);
     }
   };
 

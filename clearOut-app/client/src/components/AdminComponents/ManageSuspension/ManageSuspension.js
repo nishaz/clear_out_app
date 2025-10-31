@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Dropdown from '../../Dropdown';
 import Input from '../../Input';
 import Button from '../../Button';
+import { supabase } from '../../../services/supabaseClient';
 import '../AdminComponents.css';
 
 const ManageSuspension = () => {
@@ -21,17 +22,33 @@ const ManageSuspension = () => {
   const fetchUsersWithFlags = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/admin/users-flagged-count', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-      const data = await response.json();
-      setUsersWithFlags(data);
+      
+      // Get all users with their flagged post count
+      const { data: users, error: usersError } = await supabase
+        .from('users')
+        .select('*');
+
+      if (usersError) throw usersError;
+
+      const usersWithFlagCount = await Promise.all(
+        users.map(async (user) => {
+          const { count } = await supabase
+            .from('listings')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', user.id)
+            .eq('flagged', true);
+
+          return {
+            ...user,
+            flagged_count: count || 0
+          };
+        })
+      );
+
+      setUsersWithFlags(usersWithFlagCount);
     } catch (error) {
-      console.error('Error fetching users with flags:', error);
-      alert('Error loading user data');
+      console.error('Error fetching users with flag count:', error);
+      alert('Error loading user data: ' + error.message);
     } finally {
       setLoading(false);
     }
@@ -51,57 +68,50 @@ const ManageSuspension = () => {
 
   const suspendUser = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/admin/suspend-user', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          userId: selectedUser,
-          reason: suspensionReason,
-          days: suspensionDays
-        }),
-      });
+      const endsAt = new Date();
+      endsAt.setDate(endsAt.getDate() + suspensionDays);
 
-      if (response.ok) {
-        alert(`User suspended for ${suspensionDays} days successfully`);
-        setSelectedUser('');
-        setSuspensionReason('');
-        fetchUsersWithFlags();
-      } else {
-        const error = await response.json();
-        alert('Error: ' + error.error);
-      }
+      // Update user status to suspended
+      const { error } = await supabase
+        .from('users')
+        .update({ 
+          status: 'suspended',
+          suspension_reason: suspensionReason,
+          suspended_until: endsAt.toISOString()
+        })
+        .eq('id', selectedUser);
+
+      if (error) throw error;
+
+      alert(`User suspended for ${suspensionDays} days successfully`);
+      setSelectedUser('');
+      setSuspensionReason('');
+      fetchUsersWithFlags();
     } catch (error) {
       console.error('Error suspending user:', error);
-      alert('Error suspending user');
+      alert('Error suspending user: ' + error.message);
     }
   };
 
   const liftSuspension = async (userId) => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/admin/lift-suspension', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({ userId }),
-      });
+      // Update user status back to active
+      const { error } = await supabase
+        .from('users')
+        .update({ 
+          status: 'active',
+          suspension_reason: null,
+          suspended_until: null
+        })
+        .eq('id', userId);
 
-      if (response.ok) {
-        alert('Suspension lifted successfully');
-        fetchUsersWithFlags();
-      } else {
-        const error = await response.json();
-        alert('Error: ' + error.error);
-      }
+      if (error) throw error;
+
+      alert('Suspension lifted successfully');
+      fetchUsersWithFlags();
     } catch (error) {
       console.error('Error lifting suspension:', error);
-      alert('Error lifting suspension');
+      alert('Error lifting suspension: ' + error.message);
     }
   };
 

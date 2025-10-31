@@ -1,6 +1,8 @@
+
 import React, { useState, useEffect } from 'react';
 import Button from '../../Button';
 import FlagListing from './FlagListing/FlagListing';
+import { supabase } from '../../../services/supabaseClient';
 import '../AdminComponents.css';
 
 const ManageListings = () => {
@@ -10,17 +12,40 @@ const ManageListings = () => {
   const fetchFlaggedListings = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/admin/flagged-listings', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-      const data = await response.json();
-      setFlaggedListings(data);
+      
+      // Get flagged listings with user information
+      const { data, error } = await supabase
+        .from('listings')
+        .select(`
+          *,
+          users:user_id (email, name)
+        `)
+        .eq('flagged', true)
+        .order('flagged_at', { ascending: false });
+
+      if (error) throw error;
+
+      // Get flagged count for each user
+      const listingsWithCount = await Promise.all(
+        data.map(async (listing) => {
+          const { count } = await supabase
+            .from('listings')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', listing.user_id)
+            .eq('flagged', true);
+
+          return {
+            ...listing,
+            user_email: listing.users?.email,
+            user_flagged_count: count || 0
+          };
+        })
+      );
+
+      setFlaggedListings(listingsWithCount);
     } catch (error) {
       console.error('Error fetching flagged listings:', error);
-      alert('Error loading flagged listings');
+      alert('Error loading flagged listings: ' + error.message);
     } finally {
       setLoading(false);
     }
@@ -32,26 +57,25 @@ const ManageListings = () => {
 
   const unflagListing = async (listingId) => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/admin/unflag-listing', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({ listingId }),
-      });
+      // Remove flag from listing
+      const { error } = await supabase
+        .from('listings')
+        .update({ 
+          flagged: false,
+          flag_reason: null,
+          flagged_at: null,
+          flag_confirmed: false,
+          flag_confirmed_at: null
+        })
+        .eq('id', listingId);
 
-      if (response.ok) {
-        alert('Listing unflagged successfully');
-        fetchFlaggedListings();
-      } else {
-        const error = await response.json();
-        alert('Error: ' + error.error);
-      }
+      if (error) throw error;
+
+      alert('Listing unflagged successfully');
+      fetchFlaggedListings();
     } catch (error) {
       console.error('Error unflagging listing:', error);
-      alert('Error unflagging listing');
+      alert('Error unflagging listing: ' + error.message);
     }
   };
 
@@ -103,6 +127,12 @@ const ManageListings = () => {
                   <label>Description:</label>
                   <p className="listing-description">{listing.description}</p>
                 </div>
+                {listing.flag_confirmed && (
+                  <div className="detail-item">
+                    <label>Flag Confirmed:</label>
+                    <span>{new Date(listing.flag_confirmed_at).toLocaleString()}</span>
+                  </div>
+                )}
               </div>
 
               <div className="listing-actions">

@@ -1,51 +1,49 @@
 import React, { useState, useEffect } from 'react';
 import './Navigation.css';
 
-const Navigation = ({ activeTab = 'Home', onTabChange, onLogout, onNavigate }) => {
-  const [user, setUser] = useState(null);
+const Navigation = ({ activeTab = 'Home', onTabChange, onLogout, onNavigate, user }) => {
+  const [currentUser, setCurrentUser] = useState(user);
 
   useEffect(() => {
-    // Get user from localStorage
-    const getUser = () => {
+    if (user) {
+      setCurrentUser(user);
+    } else {
+      // Fallback to localStorage
       try {
         const userData = localStorage.getItem('user');
-        console.log('Raw user data from localStorage:', userData);
         if (userData) {
           const parsed = JSON.parse(userData);
-          console.log('Parsed user:', parsed);
-          console.log('User role:', parsed?.role);
-          setUser(parsed);
-        } else {
-          console.log('No user data found in localStorage');
+          setCurrentUser(parsed);
         }
       } catch (error) {
         console.error('Error parsing user data:', error);
       }
-    };
-    
-    getUser();
-  }, []);
+    }
+  }, [user]);
 
   const navigationItems = [
-    { id: 'home', label: 'Home', href: '#' },
-    { id: 'marketplace', label: 'Marketplace', href: '#' },
-    { id: 'map', label: 'Map', href: '#' },
-    { id: 'profile', label: 'Profile', href: '#' }
+    { id: 'home', label: 'Home' },
+    { id: 'marketplace', label: 'Marketplace' },
+    { id: 'map', label: 'Map' },
+    { id: 'profile', label: 'Profile' }
   ];
 
-  // Add admin link if user is admin
-  if (user && user.role === 'admin') {
-    console.log('Adding Admin link to navigation');
-    navigationItems.push({ id: 'admin', label: 'Admin', href: '#' });
+  // Add admin link if user is admin 
+  if (currentUser && currentUser.role === 'admin') {
+    console.log('Adding Admin link to navigation for user:', currentUser.email);
+    navigationItems.push({ id: 'admin', label: 'Admin' });
   }
 
   const handleTabClick = (tabId, event) => {
     event.preventDefault();
-    if (onTabChange) {
-      onTabChange(tabId);
-    }
+    console.log('Tab clicked:', tabId);
+    
     if (onNavigate) {
       onNavigate(tabId);
+    }
+    
+    if (onTabChange) {
+      onTabChange(tabId);
     }
   };
 
@@ -66,20 +64,23 @@ const Navigation = ({ activeTab = 'Home', onTabChange, onLogout, onNavigate }) =
 
         <nav className="nav-menu">
           {navigationItems.map((item) => (
-            <a
+            <button
               key={item.id}
-              href={item.href}
               className={`nav-link ${activeTab.toLowerCase() === item.id ? 'nav-link-active' : ''}`}
               onClick={(e) => handleTabClick(item.id, e)}
             >
               {item.label}
-            </a>
+            </button>
           ))}
         </nav>
 
-        <button className="logout-button" onClick={handleLogoutClick}>
-          Logout
-        </button>
+        <div className="user-info">
+          <span className="user-email">{currentUser?.email}</span>
+          <span className="user-role">({currentUser?.role})</span>
+          <button className="logout-button" onClick={handleLogoutClick}>
+            Logout
+          </button>
+        </div>
       </div>
     </header>
   );

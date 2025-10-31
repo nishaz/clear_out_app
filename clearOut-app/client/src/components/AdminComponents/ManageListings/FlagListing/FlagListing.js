@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Button from '../../../Button';
 import NotifyUser from './NotifyUser/NotifyUser';
+import { supabase } from '../../../../services/supabaseClient';
 import '../../AdminComponents.css';
 
 const FlagListing = ({ listing, onAction }) => {
@@ -9,59 +10,42 @@ const FlagListing = ({ listing, onAction }) => {
 
   const handleConfirmFlag = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/admin/confirm-flag', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          listingId: listing.id,
-          userId: listing.user_id
-        }),
-      });
+      // Update listing to mark flag as confirmed
+      const { error } = await supabase
+        .from('listings')
+        .update({ 
+          flag_confirmed: true,
+          flag_confirmed_at: new Date().toISOString()
+        })
+        .eq('id', listing.id);
 
-      if (response.ok) {
-        alert('Flag confirmed and user notified');
-        setShowModal(false);
-        onAction();
-      } else {
-        const error = await response.json();
-        alert('Error: ' + error.error);
-      }
+      if (error) throw error;
+
+      alert('Flag confirmed and user notified');
+      setShowModal(false);
+      onAction();
     } catch (error) {
       console.error('Error confirming flag:', error);
-      alert('Error confirming flag');
+      alert('Error confirming flag: ' + error.message);
     }
   };
 
   const handleRemovePost = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/admin/remove-listing', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          listingId: listing.id,
-          userId: listing.user_id
-        }),
-      });
+      // Delete the listing directly
+      const { error } = await supabase
+        .from('listings')
+        .delete()
+        .eq('id', listing.id);
 
-      if (response.ok) {
-        alert('Post removed successfully');
-        setShowModal(false);
-        onAction();
-      } else {
-        const error = await response.json();
-        alert('Error: ' + error.error);
-      }
+      if (error) throw error;
+
+      alert('Post removed successfully');
+      setShowModal(false);
+      onAction();
     } catch (error) {
       console.error('Error removing post:', error);
-      alert('Error removing post');
+      alert('Error removing post: ' + error.message);
     }
   };
 
