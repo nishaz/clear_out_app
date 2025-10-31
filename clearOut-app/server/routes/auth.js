@@ -3,13 +3,17 @@ const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
 const router = express.Router();
 
-// Initialize Supabase in this file
+// Initialize Supabase using environment variables
 const supabase = createClient(
-  'https://kewwcokpyqmxvyfmfqyc.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtld3djb2tweXFteHZ5Zm1mcXljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTczMTM2MTQsImV4cCI6MjA3Mjg4OTYxNH0.G1RY724oVyzk0yOZ8-Ta1jrR2iLSXDYiPHbRBeLVcNw'
+  process.env.supabaseUrl,  // Use environment variable
+  process.env.supabaseKey   // Use environment variable
 );
 
-// Login  (/auth/login is the api endpoint path; the url route server handles)
+// Export the supabase client so it can be used in other backend files
+module.exports.supabase = supabase;
+module.exports.router = router;
+
+// Login route
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -58,7 +62,7 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// Register 
+// Register route
 router.post('/register', async (req, res) => {
   try {
     const { email, password, name, address } = req.body;
@@ -83,7 +87,7 @@ router.post('/register', async (req, res) => {
     // Small delay
     await new Promise(resolve => setTimeout(resolve, 500));
 
-    // Create user in custom table
+    // Create user in custom table 
     const { data: userData, error: userError } = await supabase
       .from('users')
       .insert([{
@@ -91,9 +95,10 @@ router.post('/register', async (req, res) => {
         email: authData.user.email,
         name: name,
         address: address,
+        role: 'user', // added - set default role
         created_at: new Date().toISOString()
       }])
-      .select('id, email, name, address, created_at');
+      .select('id, email, name, address, role, created_at'); // added role
 
     console.log('Custom table result:', { userData, userError });
 
@@ -123,7 +128,6 @@ router.get('/user', async (req, res) => {
     if (!token) return res.status(401).json({ error: 'No token' });
 
     const { data: { user }, error } = await supabase.auth.getUser(token);
-    //console.log("Authorization header:", req.headers.authorization); //check if it matches frontend
     if (error || !user) return res.status(401).json({ error: 'Invalid token' });
 
     const { data: userData, error: userError } = await supabase
@@ -132,7 +136,7 @@ router.get('/user', async (req, res) => {
       .eq('id', user.id)
       .single();
 
-    console.log(' Server userData:', userData); // Debug what's returned
+    console.log(' Server userData:', userData);
     if (userError) throw userError;
     res.json({ user: userData });
   } catch (error) {
@@ -140,6 +144,33 @@ router.get('/user', async (req, res) => {
   }
 });
 
+// added
+router.get('/check-admin', async (req, res) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    if (!token) return res.status(401).json({ error: 'No token' });
+
+    const { data: { user }, error } = await supabase.auth.getUser(token);
+    if (error || !user) return res.status(401).json({ error: 'Invalid token' });
+
+    const { data: userData, error: userError } = await supabase
+      .from('users')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+
+    if (userError) throw userError;
+    
+    res.json({ 
+      isAdmin: userData.role === 'admin',
+      role: userData.role 
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// debug route
 router.post('/debug-auth-users', async (req, res) => {
   try {
     const { email } = req.body;
@@ -166,7 +197,7 @@ router.post('/debug-user-lookup', async (req, res) => {
     const { email } = req.body;
     console.log('Debug lookup for:', email);
     
-    // 1. Find user in auth table
+    // Find user in auth table
     const { data: authUsers } = await supabase.auth.admin.listUsers();
     const authUser = authUsers.users.find(u => u.email === email);
     console.log('Auth user:', authUser ? authUser.id : 'Not found');
