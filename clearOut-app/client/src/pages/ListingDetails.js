@@ -155,7 +155,7 @@ const ListingDetails = ({ onLogout, onNavigate, listing }) => {
             <div className="divider"></div>
 
             {/* PayNow Information */}
-            {listingData.paynow_qr_url && (
+            {/* {listingData.paynow_qr_url && (
               <div className="info-section">
                 <h3 className="section-title">PayNow QR Code</h3>
                 <div className="paynow-info">
@@ -165,7 +165,7 @@ const ListingDetails = ({ onLogout, onNavigate, listing }) => {
                   )}
                 </div>
               </div>
-            )}
+            )} */}
 
             <div className="divider"></div>
 
