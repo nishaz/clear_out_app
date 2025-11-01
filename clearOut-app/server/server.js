@@ -32,6 +32,9 @@ const supabase = createClient(
 const authRoutes = require('./routes/auth');
 app.use('/auth', authRoutes);
 
+const mapRoutes = require('./routes/mapRoutes');
+app.use('/api/map', mapRoutes);
+
 // Get all users
 app.get('/users', async (req, res) => {
   const { data, error } = await supabase.from('users').select('*');
