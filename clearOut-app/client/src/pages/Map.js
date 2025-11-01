@@ -6,7 +6,7 @@ import '../styles/Map.css';
 
 const Map = ({ onLogout, onNavigate }) => {
   const [activeTab] = useState('Map');
-  const [selectedFilter, setSelectedFilter] = useState('all');
+  const [selectedFilter, setSelectedFilter] = useState('ewaste');
   const [allLocations, setAllLocations] = useState([]);
   const [allNearbyLocations, setAllNearbyLocations] = useState([]);
   const [filteredLocations, setFilteredLocations] = useState([]);
@@ -17,6 +17,7 @@ const Map = ({ onLogout, onNavigate }) => {
   const [locationLoading, setLocationLoading] = useState(false);
   const [error, setError] = useState(null);
   const [locationError, setLocationError] = useState(null);
+  const [mapLoading, setMapLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [directionsMode, setDirectionsMode] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState(null);
@@ -32,41 +33,21 @@ const Map = ({ onLogout, onNavigate }) => {
   const directionsServiceRef = useRef(null);
 
   const locationTypes = [
-    { id: 'all', emoji: '🗺️', name: 'All Locations (except Recycling Bins)', color: '#64748B' },
-    { id: 'recycling', emoji: '♻️', name: 'Recycling Bins', color: '#10B981' },
     { id: 'ewaste', emoji: '💻', name: 'E-Waste Bins', color: '#3B82F6' },
+    { id: 'recycling', emoji: '♻️', name: 'Recycling Bins', color: '#10B981' },
     { id: 'community', emoji: '🏘️', name: 'Community Sites', color: '#8B5CF6' },
     { id: 'donation', emoji: '🎁', name: 'Donation Centers', color: '#F59E0B' },
   ];
 
   const legendItems = [
-    { name: 'Recycling Centers', color: '#10B981' },
     { name: 'E-Waste Bins', color: '#3B82F6' },
+    { name: 'Recycling Centers', color: '#10B981' },
     { name: 'Community Sites', color: '#8B5CF6' },
     { name: 'Donation Centers', color: '#F59E0B' },
     { name: 'Your Location', color: '#FF0000' }
   ];
 
-  const calculateDistance = (lat1, lon1, lat2, lon2) => {
-    const R = 6371;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = 
-      Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
-      Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    const distance = R * c;
-    return distance;
-  };
-
-  const handleSearch = (query) => {
-    setSearchQuery(query.toLowerCase().trim());
-    if (query) {
-      clearDirections();
-    }
-  };
-
+  //User locations 
   const getUserLocation = () => {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
@@ -94,25 +75,6 @@ const Map = ({ onLogout, onNavigate }) => {
         }
       );
     });
-  };
-
-  const getNearbyLocations = (locations, userLoc, radiusKm = 2) => {
-    if (!userLoc) return [];
-    
-    const locationsWithDistance = locations
-      .filter(location => {
-        if (!location.lat || !location.lng) return false;
-        
-        const distance = calculateDistance(
-          userLoc.lat, userLoc.lng,
-          location.lat, location.lng
-        );
-        location.distance = distance;
-        return distance <= radiusKm;
-      })
-      .sort((a, b) => a.distance - b.distance);
-    
-    return locationsWithDistance;
   };
 
   const addUserLocationMarker = (location, showAccuracyCircle = true) => {
@@ -166,6 +128,82 @@ const Map = ({ onLogout, onNavigate }) => {
     } catch (error) {}
   };
 
+  //Data 
+  const loadRealData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+     
+      const realLocations = await mapService.getCombinedLocations();
+     
+      if (realLocations && realLocations.length > 0) {
+        setAllLocations(realLocations);
+      } else {
+        setError('No location data available.');
+        setAllLocations([]);
+      }
+    } catch (error) {
+      setError('Failed to load map data.');
+      setAllLocations([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Filter and Nearby Locations 
+  const getFilteredLocations = () => {
+    let filtered = allLocations;
+
+    if (selectedFilter !== 'all') {
+      filtered = filtered.filter(location => location.type === selectedFilter);
+    } else {
+      filtered = filtered.filter(location => location.type !== 'recycling');
+    }
+
+    if (searchQuery) {
+      filtered = filtered.filter(location => 
+        location.name.toLowerCase().includes(searchQuery) ||
+        location.address.toLowerCase().includes(searchQuery) ||
+        (location.description && location.description.toLowerCase().includes(searchQuery)) ||
+        (location.postalCode && location.postalCode.includes(searchQuery))
+      );
+    }
+
+    return filtered;
+  };
+
+  const calculateDistance = (lat1, lon1, lat2, lon2) => {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = 
+      Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+      Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    const distance = R * c;
+    return distance;
+  };
+
+  const getNearbyLocations = (locations, userLoc, radiusKm = 2) => {
+    if (!userLoc) return [];
+    
+    const locationsWithDistance = locations
+      .filter(location => {
+        if (!location.lat || !location.lng) return false;
+        
+        const distance = calculateDistance(
+          userLoc.lat, userLoc.lng,
+          location.lat, location.lng
+        );
+        location.distance = distance;
+        return distance <= radiusKm;
+      })
+      .sort((a, b) => a.distance - b.distance);
+    
+    return locationsWithDistance;
+  };
+
   const handleGetNearbyLocations = async () => {
     try {
       setLocationLoading(true);
@@ -198,27 +236,6 @@ const Map = ({ onLogout, onNavigate }) => {
 
   const handleRefreshLocation = () => {
     handleGetNearbyLocations();
-  };
-
-  const getFilteredLocations = () => {
-    let filtered = allLocations;
-
-    if (selectedFilter !== 'all') {
-      filtered = filtered.filter(location => location.type === selectedFilter);
-    } else {
-      filtered = filtered.filter(location => location.type !== 'recycling');
-    }
-
-    if (searchQuery) {
-      filtered = filtered.filter(location => 
-        location.name.toLowerCase().includes(searchQuery) ||
-        location.address.toLowerCase().includes(searchQuery) ||
-        (location.description && location.description.toLowerCase().includes(searchQuery)) ||
-        (location.postalCode && location.postalCode.includes(searchQuery))
-      );
-    }
-
-    return filtered;
   };
 
   const getFilteredNearbyLocations = () => {
@@ -302,16 +319,14 @@ const Map = ({ onLogout, onNavigate }) => {
     return `${locations.length} found`;
   };
 
-  const clearMarkers = () => {
-    markersRef.current.forEach(marker => {
-      if (marker) {
-        window.google.maps.event.clearInstanceListeners(marker);
-        marker.setMap(null);
-      }
-    });
-    markersRef.current = [];
+  const handleSearch = (query) => {
+    setSearchQuery(query.toLowerCase().trim());
+    if (query) {
+      clearDirections();
+    }
   };
 
+  //Directions
   const getDirections = async (destination) => {
     if (!userLocation || !directionsServiceRef.current) {
       setError('Please enable location services to get directions');
@@ -389,81 +404,19 @@ const Map = ({ onLogout, onNavigate }) => {
     }
   };
 
-  useEffect(() => {
-    if (directionsMode && selectedLocation && directionsServiceRef.current) {
-      const request = {
-        origin: userLocation,
-        destination: { lat: selectedLocation.lat, lng: selectedLocation.lng },
-        travelMode: travelMode
-      };
-
-      directionsServiceRef.current.route(request, (result, status) => {
-        if (status === 'OK') {
-          setDirections(result);
-          directionsRendererRef.current.setDirections(result);
-        }
-      });
-    }
-  }, [travelMode]);
-
-  useEffect(() => {
-    initializeMap();
-    getInitialUserLocation();
-    
-    return () => {
-      clearMarkers();
-      if (markersRef.current.resizeObserver) {
-        markersRef.current.resizeObserver.disconnect();
+  //Map
+  const clearMarkers = () => {
+    markersRef.current.forEach(marker => {
+      if (marker) {
+        window.google.maps.event.clearInstanceListeners(marker);
+        marker.setMap(null);
       }
-      if (userLocationMarkerRef.current) {
-        userLocationMarkerRef.current.setMap(null);
-      }
-      if (directionsRendererRef.current) {
-        directionsRendererRef.current.setMap(null);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    const filtered = getFilteredLocations();
-    setFilteredLocations(filtered);
-    
-    if (mapInstance.current && !showNearby && !directionsMode) {
-      addMarkersToMap(filtered);
-    }
-  }, [allLocations, selectedFilter, searchQuery, showNearby]);
-
-  useEffect(() => {
-    const filtered = getFilteredNearbyLocations();
-    setFilteredNearbyLocations(filtered);
-    
-    if (mapInstance.current && showNearby && !directionsMode) {
-      addMarkersToMap(filtered);
-    }
-  }, [allNearbyLocations, selectedFilter, searchQuery, showNearby]);
-
-  const loadRealData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-     
-      const realLocations = await mapService.getCombinedLocations();
-     
-      if (realLocations && realLocations.length > 0) {
-        setAllLocations(realLocations);
-      } else {
-        setError('No location data available.');
-        setAllLocations([]);
-      }
-    } catch (error) {
-      setError('Failed to load map data.');
-      setAllLocations([]);
-    } finally {
-      setLoading(false);
-    }
+    });
+    markersRef.current = [];
   };
 
   const initializeMap = () => {
+    setMapLoading(true);
     if (!window.google) {
       const script = document.createElement('script');
       script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.REACT_APP_GOOGLE_MAPS_API_KEY}&callback=initMap`;
@@ -484,6 +437,7 @@ const Map = ({ onLogout, onNavigate }) => {
   window.initMap = () => {
     createMap();
     loadRealData();
+    setMapLoading(false);
   };
 
   const createMap = () => {
@@ -696,6 +650,61 @@ const Map = ({ onLogout, onNavigate }) => {
   const handleRetryLoad = () => {
     loadRealData();
   };
+
+  //Use Effects
+  useEffect(() => {
+    if (directionsMode && selectedLocation && directionsServiceRef.current) {
+      const request = {
+        origin: userLocation,
+        destination: { lat: selectedLocation.lat, lng: selectedLocation.lng },
+        travelMode: travelMode
+      };
+
+      directionsServiceRef.current.route(request, (result, status) => {
+        if (status === 'OK') {
+          setDirections(result);
+          directionsRendererRef.current.setDirections(result);
+        }
+      });
+    }
+  }, [travelMode]);
+
+  useEffect(() => {
+    initializeMap();
+    getInitialUserLocation();
+    
+    return () => {
+      clearMarkers();
+      if (markersRef.current.resizeObserver) {
+        markersRef.current.resizeObserver.disconnect();
+      }
+      if (userLocationMarkerRef.current) {
+        userLocationMarkerRef.current.setMap(null);
+      }
+      if (directionsRendererRef.current) {
+        directionsRendererRef.current.setMap(null);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const filtered = getFilteredLocations();
+    setFilteredLocations(filtered);
+    
+    if (mapInstance.current && !showNearby && !directionsMode) {
+      addMarkersToMap(filtered);
+    }
+  }, [allLocations, selectedFilter, searchQuery, showNearby]);
+
+  useEffect(() => {
+    const filtered = getFilteredNearbyLocations();
+    setFilteredNearbyLocations(filtered);
+    
+    if (mapInstance.current && showNearby && !directionsMode) {
+      addMarkersToMap(filtered);
+    }
+  }, [allNearbyLocations, selectedFilter, searchQuery, showNearby]);
+
 
   return (
     <div className="map-page">
