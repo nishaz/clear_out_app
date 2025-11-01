@@ -158,7 +158,7 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
   };
 
   const getFilteredSoldListings = () => {
-    const baseListings = myListings.filter(l => l.status === 'sold');
+    const baseListings = myListings.filter(l => l.quantity === 0);
     return baseListings.filter(listing => {
       const matchesSearch = listing.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                             listing.description?.toLowerCase().includes(searchQuery.toLowerCase());
