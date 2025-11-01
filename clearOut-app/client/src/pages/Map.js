@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Navigation from '../components/Navigation';
 import '../styles/Map.css';
 
-const Map = ({ onLogout, onNavigate }) => {
+const Map = ({ onLogout, onNavigate, user }) => { 
   const [activeTab] = useState('Map');
   const [selectedFilter, setSelectedFilter] = useState('all');
 
@@ -72,7 +72,13 @@ const Map = ({ onLogout, onNavigate }) => {
 
   return (
     <div className="map-page">
-      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onNavigate={onNavigate} onLogout={onLogout} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onNavigate={onNavigate} 
+        onLogout={onLogout} 
+        user={user}  // ADD user prop
+      />
 
       <main className="map-container">
         <aside className="map-sidebar">

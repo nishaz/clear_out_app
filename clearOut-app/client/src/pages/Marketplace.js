@@ -5,7 +5,7 @@ import Dropdown from '../components/Dropdown';
 import Checkbox from '../components/Checkbox';
 import '../styles/Marketplace.css';
 
-const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
+const Marketplace = ({ onLogout, onNavigate, onShowCreateListing, user }) => {  
   const [activeTab, setActiveTab] = useState('Marketplace');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -128,7 +128,13 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
 
   return (
     <div className="marketplace">
-      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} onNavigate={onNavigate} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onLogout={onLogout} 
+        onNavigate={onNavigate} 
+        user={user}  // ADD user prop
+      />
 
       <main className="marketplace-content">
         {/* Search & Action Buttons */}

@@ -3,7 +3,7 @@ import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import '../styles/ListingDetails.css';
 
-const ListingDetails = ({ onLogout, onNavigate, listing }) => {
+const ListingDetails = ({ onLogout, onNavigate, listing, user }) => {  
   const [activeTab, setActiveTab] = useState('Marketplace');
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 
@@ -51,7 +51,13 @@ const ListingDetails = ({ onLogout, onNavigate, listing }) => {
 
   return (
     <div className="listing-details">
-      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} onNavigate={onNavigate} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onLogout={onLogout} 
+        onNavigate={onNavigate} 
+        user={user}  // ADD user prop
+      />
 
       <main className="listing-details-content">
         {/* Back button and flag */}

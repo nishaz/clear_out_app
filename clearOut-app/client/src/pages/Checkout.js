@@ -4,7 +4,7 @@ import Button from '../components/Button';
 import Input from '../components/Input';
 import '../styles/Checkout.css';
 
-const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
+const Checkout = ({ onLogout, onNavigate, checkoutData, user }) => { 
   const [activeTab, setActiveTab] = useState('Food Rescue');
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [formData, setFormData] = useState({
@@ -55,7 +55,13 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
 
   return (
     <div className="checkout-page">
-      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} onNavigate={onNavigate} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onLogout={onLogout} 
+        onNavigate={onNavigate} 
+        user={user}  // ADD user prop
+      />
 
       <main className="checkout-content">
         <div className="checkout-header">

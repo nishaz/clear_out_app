@@ -4,42 +4,48 @@ import Button from '../components/Button';
 import '../styles/Profile.css';
 import { authService } from '../services/authService';
 
-const Profile = ({ onLogout, onNavigate }) => {
+const Profile = ({ onLogout, onNavigate, user }) => {  // ADD user prop
   const [activeTab, setActiveTab] = useState('Profile');
   const [activeFilter, setActiveFilter] = useState('All');
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [profileUser, setProfileUser] = useState(user);  // Use the user from props
+  const [loading, setLoading] = useState(!user);  // Only load if user not provided
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
   };
 
-    useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        const token = localStorage.getItem('supabase_token');
-        console.log("Fetched token:", token);
-        const currentUser = await authService.getCurrentUser(token);
-        setUser(currentUser.user);
-      } catch (error) {
-        console.error('Failed to fetch user:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  useEffect(() => {
+    // Only fetch user data if not provided via props
+    if (!user) {
+      const fetchUserData = async () => {
+        try {
+          const token = localStorage.getItem('supabase_token');
+          console.log("Fetched token:", token);
+          const currentUser = await authService.getCurrentUser(token);
+          setProfileUser(currentUser.user);
+        } catch (error) {
+          console.error('Failed to fetch user:', error);
+        } finally {
+          setLoading(false);
+        }
+      };
 
-    fetchUserData();
-  }, []);
+      fetchUserData();
+    } else {
+      setProfileUser(user);
+      setLoading(false);
+    }
+  }, [user]);  // Add user as dependency
 
-  const userData = user ? {
-    name: user.name || 'No name',
-    email: user.email || 'No email',
-    address: user.address || 'No address provided',
+  const userData = profileUser ? {
+    name: profileUser.name || 'No name',
+    email: profileUser.email || 'No email',
+    address: profileUser.address || 'No address provided',
     stats: {
-      itemsPurchased: user.myOrders ? user.myOrders.length : 0,
-      itemsListed: user.myListings ? user.myListings.length : 0,
-      eventsBroadcasted: user.myBroadcasts ? user.myBroadcasts.length : 0,
-      memberSince: user.created_at || 'Unknown'
+      itemsPurchased: profileUser.myOrders ? profileUser.myOrders.length : 0,
+      itemsListed: profileUser.myListings ? profileUser.myListings.length : 0,
+      eventsBroadcasted: profileUser.myBroadcasts ? profileUser.myBroadcasts.length : 0,
+      memberSince: profileUser.created_at || 'Unknown'
     }
   } : null;
 
@@ -94,17 +100,23 @@ const Profile = ({ onLogout, onNavigate }) => {
     }
   };
 
-  // initalise states for page for data to be properly fetched before error
+  // initialise states for page for data to be properly fetched before error
   if (loading) {
     return <div className="loading">Loading profile...</div>;
   }
-  if (!user) {
+  if (!profileUser) {
     return <div className="error">Failed to load user data</div>;
   }
 
   return (
     <div className="profile-page">
-      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} onNavigate={onNavigate} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onLogout={onLogout} 
+        onNavigate={onNavigate} 
+        user={profileUser}  // Use profileUser here
+      />
 
       <main className="profile-content">
         <div className="profile-layout">
