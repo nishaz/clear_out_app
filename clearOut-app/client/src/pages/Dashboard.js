@@ -68,7 +68,7 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user }) => {
         onTabChange={handleTabChange} 
         onNavigate={onNavigate} 
         onLogout={onLogout} 
-        user={user}  // ADD user prop
+        user={user}  
       />
 
       <main className="dashboard-content">

@@ -4,7 +4,7 @@ import Button from '../components/Button';
 import '../styles/Profile.css';
 import { authService } from '../services/authService';
 
-const Profile = ({ onLogout, onNavigate, user }) => {  // ADD user prop
+const Profile = ({ onLogout, onNavigate, user }) => {  
   const [activeTab, setActiveTab] = useState('Profile');
   const [activeFilter, setActiveFilter] = useState('All');
   const [profileUser, setProfileUser] = useState(user);  // Use the user from props

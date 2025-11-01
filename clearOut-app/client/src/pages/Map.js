@@ -77,7 +77,7 @@ const Map = ({ onLogout, onNavigate, user }) => {
         onTabChange={handleTabChange} 
         onNavigate={onNavigate} 
         onLogout={onLogout} 
-        user={user}  // ADD user prop
+        user={user}  
       />
 
       <main className="map-container">

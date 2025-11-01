@@ -60,7 +60,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData, user }) => {
         onTabChange={handleTabChange} 
         onLogout={onLogout} 
         onNavigate={onNavigate} 
-        user={user}  // ADD user prop
+        user={user}  
       />
 
       <main className="checkout-content">

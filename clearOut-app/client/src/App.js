@@ -114,7 +114,7 @@ function App() {
             onLogout={handleLogout}
             onNavigate={handleNavigation}
             onShowCreateListing={handleShowCreateListing}
-            user={user} // ADD user prop
+            user={user} 
           />
         );
       case 'listing-details':
@@ -123,30 +123,30 @@ function App() {
             onLogout={handleLogout}
             onNavigate={handleNavigation}
             listing={selectedListing}
-            user={user} // ADD user prop
+            user={user} 
           />
         );
       case 'cart':
-        return <Cart onLogout={handleLogout} onNavigate={handleNavigation} user={user} />; // ADD user prop
+        return <Cart onLogout={handleLogout} onNavigate={handleNavigation} user={user} />; 
       case 'checkout':
         return (
           <Checkout
             onLogout={handleLogout}
             onNavigate={handleNavigation}
             checkoutData={checkoutData}
-            user={user} // ADD user prop
+            user={user} 
           />
         );
       case 'profile':
-        return <Profile onLogout={handleLogout} onNavigate={handleNavigation} user={user} />; // ADD user prop
+        return <Profile onLogout={handleLogout} onNavigate={handleNavigation} user={user} />; 
       case 'map':
-        return <Map onLogout={handleLogout} onNavigate={handleNavigation} user={user} />; // ADD user prop
+        return <Map onLogout={handleLogout} onNavigate={handleNavigation} user={user} />; 
       case 'admin': // ADD THIS CASE
         return (
           <AdminFunctions 
             onLogout={handleLogout} 
             onNavigate={handleNavigation}
-            user={user} // ADD user prop
+            user={user} 
           />
         );
       case 'home':
@@ -156,7 +156,7 @@ function App() {
             onLogout={handleLogout}
             onNavigate={handleNavigation}
             onShowCreateBroadcast={handleShowCreateBroadcast}
-            user={user} // ADD user prop
+            user={user} 
           />
         );
     }

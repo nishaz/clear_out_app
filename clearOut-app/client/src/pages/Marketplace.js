@@ -133,7 +133,7 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing, user }) => {
         onTabChange={handleTabChange} 
         onLogout={onLogout} 
         onNavigate={onNavigate} 
-        user={user}  // ADD user prop
+        user={user}  
       />
 
       <main className="marketplace-content">

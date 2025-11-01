@@ -56,7 +56,7 @@ const ListingDetails = ({ onLogout, onNavigate, listing, user }) => {
         onTabChange={handleTabChange} 
         onLogout={onLogout} 
         onNavigate={onNavigate} 
-        user={user}  // ADD user prop
+        user={user}  
       />
 
       <main className="listing-details-content">

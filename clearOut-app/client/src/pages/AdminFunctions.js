@@ -4,13 +4,17 @@ import ManageListings from '../components/AdminComponents/ManageListings/ManageL
 import ManageSuspension from '../components/AdminComponents/ManageSuspension/ManageSuspension';
 import BanUser from '../components/AdminComponents/BanUser/BanUser';
 import { supabase } from '../services/supabaseClient';
-import '../pages/AdminFunctions.css';
+import '../styles/AdminFunctions.css';
 
 const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   const [activeTab, setActiveTab] = useState('listings');
   const [currentUser, setCurrentUser] = useState(user);
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
+  
+  const handleTabChange = (tabId) => {
+    setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
+  };
 
   useEffect(() => {
     checkAdminAccess();
@@ -95,10 +99,11 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   return (
     <div className="admin-page">
       <Navigation 
-        activeTab="admin" 
-        onNavigate={handleNavigation}
-        onLogout={handleLogout}
-        user={currentUser}
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onLogout={onLogout} 
+        onNavigate={onNavigate} 
+        user={user}
       />
       
       <div className="admin-content-wrapper">
