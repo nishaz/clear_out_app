@@ -1,74 +1,710 @@
-import React, { useState } from 'react';
+/*global initMap*/
+import React, { useState, useEffect, useRef } from 'react';
 import Navigation from '../components/Navigation';
+import { mapService } from '../services/mapService';
 import '../styles/Map.css';
 
 const Map = ({ onLogout, onNavigate }) => {
   const [activeTab] = useState('Map');
-  const [selectedFilter, setSelectedFilter] = useState('all');
+  const [selectedFilter, setSelectedFilter] = useState('ewaste');
+  const [allLocations, setAllLocations] = useState([]);
+  const [allNearbyLocations, setAllNearbyLocations] = useState([]);
+  const [filteredLocations, setFilteredLocations] = useState([]);
+  const [filteredNearbyLocations, setFilteredNearbyLocations] = useState([]);
+  const [userLocation, setUserLocation] = useState(null);
+  const [showNearby, setShowNearby] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [locationError, setLocationError] = useState(null);
+  const [mapLoading, setMapLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [directionsMode, setDirectionsMode] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState(null);
+  const [directions, setDirections] = useState(null);
+  const [travelMode, setTravelMode] = useState('WALKING');
+  
+  const mapRef = useRef(null);
+  const mapInstance = useRef(null);
+  const markersRef = useRef([]);
+  const infoWindowRef = useRef(null);
+  const userLocationMarkerRef = useRef(null);
+  const directionsRendererRef = useRef(null);
+  const directionsServiceRef = useRef(null);
 
   const locationTypes = [
-    { id: 'all', emoji: '🗺️', name: 'All Locations', count: '8 total', color: '#64748B' },
-    { id: 'recycling', emoji: '♻️', name: 'Recycling Centers', count: '2 locations', color: '#10B981' },
-    { id: 'ewaste', emoji: '💻', name: 'E-Waste Bins', count: '2 locations', color: '#3B82F6' },
-    { id: 'community', emoji: '🏘️', name: 'Community Sites', count: '1 locations', color: '#8B5CF6' },
-    { id: 'donation', emoji: '🎁', name: 'Donation Centers', count: '2 locations', color: '#F59E0B' },
-    { id: 'repair', emoji: '🔧', name: 'Repair Cafes', count: '1 locations', color: '#EF4444' }
-  ];
-
-  const nearbyLocations = [
-    {
-      id: 1,
-      initial: 'D',
-      name: 'Downtown Recycling Center',
-      address: '123 Main St, New York, NY',
-      type: 'Recycling Centers',
-      color: '#10B981'
-    },
-    {
-      id: 2,
-      initial: 'B',
-      name: 'Best Buy E-Waste Drop-off',
-      address: '456 Tech Ave, New York, NY',
-      type: 'E-Waste Bins',
-      color: '#3B82F6'
-    },
-    {
-      id: 3,
-      initial: 'C',
-      name: 'Central Park Community Garden',
-      address: '789 Park Rd, New York, NY',
-      type: 'Community Sites',
-      color: '#8B5CF6'
-    },
-    {
-      id: 4,
-      initial: 'G',
-      name: 'Goodwill Donation Center',
-      address: '321 Charity Blvd, New York, NY',
-      type: 'Donation Centers',
-      color: '#F59E0B'
-    },
-    {
-      id: 5,
-      initial: 'F',
-      name: 'Fix-It Cafe',
-      address: '654 Repair St, New York, NY',
-      type: 'Repair Cafes',
-      color: '#EF4444'
-    }
+    { id: 'ewaste', emoji: '💻', name: 'E-Waste Bins', color: '#3B82F6' },
+    { id: 'recycling', emoji: '♻️', name: 'Recycling Bins', color: '#10B981' },
+    { id: 'community', emoji: '🏘️', name: 'Community Sites', color: '#8B5CF6' },
+    { id: 'donation', emoji: '🎁', name: 'Donation Centers', color: '#F59E0B' },
   ];
 
   const legendItems = [
-    { name: 'Recycling Centers', color: '#10B981' },
     { name: 'E-Waste Bins', color: '#3B82F6' },
+    { name: 'Recycling Centers', color: '#10B981' },
     { name: 'Community Sites', color: '#8B5CF6' },
     { name: 'Donation Centers', color: '#F59E0B' },
-    { name: 'Repair Cafes', color: '#EF4444' }
+    { name: 'Your Location', color: '#FF0000' }
   ];
+
+  //User locations 
+  const getUserLocation = () => {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        reject(new Error('Geolocation not supported'));
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const location = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+            timestamp: position.timestamp
+          };
+          resolve(location);
+        },
+        (error) => {
+          reject(new Error('Failed to get location'));
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0
+        }
+      );
+    });
+  };
+
+  const addUserLocationMarker = (location, showAccuracyCircle = true) => {
+    if (!mapInstance.current || !window.google) return;
+
+    if (userLocationMarkerRef.current && userLocationMarkerRef.current.accuracyCircle) {
+      userLocationMarkerRef.current.accuracyCircle.setMap(null);
+    }
+
+    if (!userLocationMarkerRef.current) {
+      userLocationMarkerRef.current = new window.google.maps.Marker({
+        position: location,
+        map: mapInstance.current,
+        title: 'Your Current Location',
+        icon: {
+          path: window.google.maps.SymbolPath.CIRCLE,
+          fillColor: '#FF0000',
+          fillOpacity: 0.8,
+          strokeWeight: 2,
+          strokeColor: '#FFFFFF',
+          scale: 8,
+        },
+        zIndex: 1000
+      });
+    } else {
+      userLocationMarkerRef.current.setPosition(location);
+    }
+
+    if (location.accuracy && showAccuracyCircle) {
+      userLocationMarkerRef.current.accuracyCircle = new window.google.maps.Circle({
+        strokeColor: '#FF0000',
+        strokeOpacity: 0.2,
+        strokeWeight: 1,
+        fillColor: '#FF0000',
+        fillOpacity: 0.1,
+        map: mapInstance.current,
+        center: location,
+        radius: location.accuracy
+      });
+    } else if (userLocationMarkerRef.current.accuracyCircle) {
+      userLocationMarkerRef.current.accuracyCircle.setMap(null);
+      userLocationMarkerRef.current.accuracyCircle = null;
+    }
+  };
+
+  const getInitialUserLocation = async () => {
+    try {
+      const userLoc = await getUserLocation();
+      setUserLocation(userLoc);
+      addUserLocationMarker(userLoc, false);
+    } catch (error) {}
+  };
+
+  //Data 
+  const loadRealData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+     
+      const realLocations = await mapService.getCombinedLocations();
+     
+      if (realLocations && realLocations.length > 0) {
+        setAllLocations(realLocations);
+      } else {
+        setError('No location data available.');
+        setAllLocations([]);
+      }
+    } catch (error) {
+      setError('Failed to load map data.');
+      setAllLocations([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Filter and Nearby Locations 
+  const getFilteredLocations = () => {
+    let filtered = allLocations;
+
+    if (selectedFilter !== 'all') {
+      filtered = filtered.filter(location => location.type === selectedFilter);
+    } else {
+      filtered = filtered.filter(location => location.type !== 'recycling');
+    }
+
+    if (searchQuery) {
+      filtered = filtered.filter(location => 
+        location.name.toLowerCase().includes(searchQuery) ||
+        location.address.toLowerCase().includes(searchQuery) ||
+        (location.description && location.description.toLowerCase().includes(searchQuery)) ||
+        (location.postalCode && location.postalCode.includes(searchQuery))
+      );
+    }
+
+    return filtered;
+  };
+
+  const calculateDistance = (lat1, lon1, lat2, lon2) => {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = 
+      Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+      Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    const distance = R * c;
+    return distance;
+  };
+
+  const getNearbyLocations = (locations, userLoc, radiusKm = 2) => {
+    if (!userLoc) return [];
+    
+    const locationsWithDistance = locations
+      .filter(location => {
+        if (!location.lat || !location.lng) return false;
+        
+        const distance = calculateDistance(
+          userLoc.lat, userLoc.lng,
+          location.lat, location.lng
+        );
+        location.distance = distance;
+        return distance <= radiusKm;
+      })
+      .sort((a, b) => a.distance - b.distance);
+    
+    return locationsWithDistance;
+  };
+
+  const handleGetNearbyLocations = async () => {
+    try {
+      setLocationLoading(true);
+      setLocationError(null);
+      clearDirections();
+      
+      const firstLocation = await getUserLocation();
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      const userLoc = await getUserLocation();
+      
+      setUserLocation(userLoc);
+      
+      const nearby = getNearbyLocations(allLocations, userLoc, 2);
+      setAllNearbyLocations(nearby);
+      
+      addUserLocationMarker(userLoc, true);
+      
+      if (mapInstance.current) {
+        mapInstance.current.setCenter(userLoc);
+        mapInstance.current.setZoom(15);
+      }
+      
+      setShowNearby(true);
+    } catch (error) {
+      setLocationError(error.message);
+    } finally {
+      setLocationLoading(false);
+    }
+  };
+
+  const handleRefreshLocation = () => {
+    handleGetNearbyLocations();
+  };
+
+  const getFilteredNearbyLocations = () => {
+    let filtered = allNearbyLocations;
+    
+    if (selectedFilter === 'all') {
+      filtered = filtered.filter(location => location.type !== 'recycling');
+    } else {
+      filtered = filtered.filter(location => location.type === selectedFilter);
+    }
+    
+    if (searchQuery) {
+      filtered = filtered.filter(location => 
+        location.name.toLowerCase().includes(searchQuery) ||
+        location.address.toLowerCase().includes(searchQuery) ||
+        (location.description && location.description.toLowerCase().includes(searchQuery)) ||
+        (location.postalCode && location.postalCode.includes(searchQuery))
+      );
+    }
+    
+    return filtered.sort((a, b) => (a.distance || 0) - (b.distance || 0));
+  };
+
+  const handleShowAllLocations = () => {
+    setShowNearby(false);
+    setSearchQuery('');
+    setDirectionsMode(false);
+    setDirections(null);
+    
+    if (mapInstance.current) {
+      mapInstance.current.setCenter({ lat: 1.3521, lng: 103.8198 });
+      mapInstance.current.setZoom(11);
+    }
+    
+    const filtered = getFilteredLocations();
+    setFilteredLocations(filtered);
+    
+    if (userLocation) {
+      addUserLocationMarker(userLocation, false);
+    }
+    
+    if (mapInstance.current) {
+      addMarkersToMap(filtered);
+    }
+    
+    if (directionsRendererRef.current) {
+      directionsRendererRef.current.setDirections(null);
+    }
+  };
+
+  const getDisplayLocations = () => {
+    return showNearby ? filteredNearbyLocations : filteredLocations;
+  };
+
+  const getLocationCount = (typeId) => {
+    if (loading) return '...';
+    
+    let sourceLocations = showNearby ? allNearbyLocations : allLocations;
+    
+    if (searchQuery) {
+      sourceLocations = sourceLocations.filter(location => 
+        location.name.toLowerCase().includes(searchQuery) ||
+        location.address.toLowerCase().includes(searchQuery) ||
+        (location.description && location.description.toLowerCase().includes(searchQuery)) ||
+        (location.postalCode && location.postalCode.includes(searchQuery))
+      );
+    }
+    
+    if (typeId === 'all') {
+      const count = sourceLocations.filter(loc => loc.type !== 'recycling').length;
+      return `${count}`;
+    }
+    
+    const count = sourceLocations.filter(loc => loc.type === typeId).length;
+    return `${count}`;
+  };
+
+  const getSearchResultCount = () => {
+    const locations = getDisplayLocations();
+    if (!searchQuery) return '';
+    return `${locations.length} found`;
+  };
+
+  const handleSearch = (query) => {
+    setSearchQuery(query.toLowerCase().trim());
+    if (query) {
+      clearDirections();
+    }
+  };
+
+  //Directions
+  const getDirections = async (destination) => {
+    if (!userLocation || !directionsServiceRef.current) {
+      setError('Please enable location services to get directions');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      
+      if (directionsMode) {
+        clearDirections();
+      }
+
+      setDirectionsMode(true);
+      setSelectedLocation(destination);
+
+      const request = {
+        origin: userLocation,
+        destination: { lat: destination.lat, lng: destination.lng },
+        travelMode: travelMode
+      };
+
+      directionsServiceRef.current.route(request, (result, status) => {
+        setLoading(false);
+        if (status === 'OK') {
+          setDirections(result);
+          directionsRendererRef.current.setDirections(result);
+        } else {
+          setError('Could not calculate directions. Please try again.');
+        }
+      });
+    } catch (error) {
+      setLoading(false);
+      setError('Failed to get directions');
+    }
+  };
+
+  const clearDirections = () => {
+    setDirectionsMode(false);
+    setSelectedLocation(null);
+    setDirections(null);
+    if (directionsRendererRef.current) {
+      directionsRendererRef.current.setDirections(null);
+    }
+    
+    if (mapInstance.current) {
+      if (showNearby && userLocation) {
+        mapInstance.current.setCenter(userLocation);
+        mapInstance.current.setZoom(15);
+      } else {
+        mapInstance.current.setCenter({ lat: 1.3521, lng: 103.8198 });
+        mapInstance.current.setZoom(11);
+      }
+    }
+  };
+
+  const handleFilterChange = (filterId) => {
+    setSelectedFilter(filterId);
+    clearDirections();
+  };
+
+  const handleLocationClick = (location) => {
+    if (!mapInstance.current) return;
+
+    if (directionsMode) {
+      clearDirections();
+    }
+
+    const marker = markersRef.current.find(m =>
+      m.locationData && m.locationData.id === location.id
+    );
+
+    if (marker) {
+      openInfoWindow(marker, location);
+    }
+  };
+
+  //Map
+  const clearMarkers = () => {
+    markersRef.current.forEach(marker => {
+      if (marker) {
+        window.google.maps.event.clearInstanceListeners(marker);
+        marker.setMap(null);
+      }
+    });
+    markersRef.current = [];
+  };
+
+  const initializeMap = () => {
+    setMapLoading(true);
+    if (!window.google) {
+      const script = document.createElement('script');
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.REACT_APP_GOOGLE_MAPS_API_KEY}&callback=initMap`;
+      script.async = true;
+      script.defer = true;
+     
+      script.onerror = () => {
+        setError('Failed to load Google Maps. Check your API key.');
+        loadRealData();
+      };
+     
+      document.head.appendChild(script);
+    } else {
+      initMap();
+    }
+  };
+
+  window.initMap = () => {
+    createMap();
+    loadRealData();
+    setMapLoading(false);
+  };
+
+  const createMap = () => {
+    if (mapRef.current && !mapInstance.current) {
+      const singapore = { lat: 1.3521, lng: 103.8198 };
+     
+      const map = new window.google.maps.Map(mapRef.current, {
+        zoom: 11,
+        center: singapore,
+        styles: [
+          {
+            featureType: 'poi',
+            elementType: 'labels',
+            stylers: [{ visibility: 'on' }]
+          }
+        ]
+      });
+
+      mapInstance.current = map;
+      infoWindowRef.current = new window.google.maps.InfoWindow();
+
+      directionsServiceRef.current = new window.google.maps.DirectionsService();
+      directionsRendererRef.current = new window.google.maps.DirectionsRenderer({
+        map: map,
+        suppressMarkers: true,
+        polylineOptions: {
+          strokeColor: '#3B82F6',
+          strokeOpacity: 0.8,
+          strokeWeight: 6
+        }
+      });
+
+      const resizeObserver = new ResizeObserver(() => {
+        setTimeout(() => {
+          if (mapInstance.current) {
+            window.google.maps.event.trigger(mapInstance.current, 'resize');
+            if (!showNearby && !directionsMode) {
+              mapInstance.current.setCenter(singapore);
+            }
+          }
+        }, 100);
+      });
+
+      if (mapRef.current) {
+        resizeObserver.observe(mapRef.current);
+      }
+
+      markersRef.current.resizeObserver = resizeObserver;
+
+      setTimeout(() => {
+        if (mapInstance.current) {
+          window.google.maps.event.trigger(mapInstance.current, 'resize');
+        }
+      }, 500);
+    }
+  };
+
+  const addMarkersToMap = (locations) => {
+    if (!mapInstance.current) return;
+   
+    clearMarkers();
+   
+    locations.forEach(location => {
+      if (location.lat && location.lng) {
+        let markerSize = location.type === 'recycling' ? 5 : 7;
+       
+        const marker = new window.google.maps.Marker({
+          position: { lat: location.lat, lng: location.lng },
+          map: mapInstance.current,
+          title: location.name,
+          icon: {
+            path: window.google.maps.SymbolPath.CIRCLE,
+            fillColor: location.color,
+            fillOpacity: 1,
+            strokeWeight: 1,
+            strokeColor: 'white',
+            scale: markerSize,
+          }
+        });
+
+        marker.locationData = location;
+
+        marker.addListener('click', () => {
+          if (directionsMode) {
+            clearDirections();
+          }
+          openInfoWindow(marker, location);
+        });
+
+        markersRef.current.push(marker);
+      }
+    });
+   
+    window.google.maps.event.addListener(mapInstance.current, 'click', () => {
+      if (infoWindowRef.current) {
+        infoWindowRef.current.close();
+      }
+    });
+  };
+
+  const openInfoWindow = (marker, location) => {
+    if (!infoWindowRef.current || !mapInstance.current) return;
+
+    infoWindowRef.current.close();
+
+    let distanceInfo = '';
+    if (userLocation) {
+      const distance = calculateDistance(
+        userLocation.lat, userLocation.lng,
+        location.lat, location.lng
+      );
+      distanceInfo = `
+        <div style="margin-bottom: 8px; padding: 6px 10px; background: #e8f5e8; border-radius: 6px; border-left: 4px solid #10B981;">
+          <p style="margin: 0; font-size: 13px; color: #2d5016; font-weight: 600;">
+            📍 ${distance.toFixed(2)} km from your location
+          </p>
+        </div>
+      `;
+    }
+
+    const infoContent = `
+      <div style="padding: 12px; max-width: 300px; font-family: Arial, sans-serif;">
+        <h3 style="margin: 0 0 8px 0; color: ${location.color}; font-size: 16px; line-height: 1.3;">
+          ${location.name}
+        </h3>
+      
+        <div style="margin-bottom: 8px;">
+          <p style="margin: 0 0 4px 0; font-size: 14px; color: #333; line-height: 1.4;">
+            <strong>Address:</strong> ${location.address}
+          </p>
+          ${location.postalCode ? `
+            <p style="margin: 0 0 4px 0; font-size: 14px; color: #333;">
+              <strong>Postal Code:</strong> ${location.postalCode}
+            </p>
+          ` : ''}
+        </div>
+
+        ${distanceInfo}
+
+        ${location.description ? `
+          <div style="margin-bottom: 8px; padding: 8px; background: #f8f9fa; border-radius: 4px;">
+            <p style="margin: 0; font-size: 13px; color: #666; line-height: 1.4;">
+              <strong>Description:</strong> ${location.description}
+            </p>
+          </div>
+        ` : ''}
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+          <span style="background-color: ${location.color}; color: white; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 500;">
+            ${location.displayType || location.type}
+          </span>
+          ${location.initial ? `
+            <span style="background-color: ${location.color}; color: white; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold;">
+              ${location.initial}
+            </span>
+          ` : ''}
+        </div>
+        
+        ${userLocation ? `
+          <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb;">
+            <button onclick="window.getDirectionsToLocation(${JSON.stringify(location).replace(/"/g, '&quot;')})" 
+                    style="width: 100%; padding: 8px 12px; background: #3B82F6; color: white; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              🗺️ Get Directions
+            </button>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    infoWindowRef.current.setContent(infoContent);
+    infoWindowRef.current.open(mapInstance.current, marker);
+    mapInstance.current.panTo(marker.getPosition());
+
+    window.getDirectionsToLocation = (loc) => {
+      getDirections(loc);
+      infoWindowRef.current.close();
+    };
+  };
 
   const handleTabChange = (tabId) => {
     onNavigate(tabId);
   };
+
+  const handleZoomIn = () => {
+    if (mapInstance.current) {
+      const currentZoom = mapInstance.current.getZoom();
+      mapInstance.current.setZoom(currentZoom + 1);
+    }
+  };
+
+  const handleZoomOut = () => {
+    if (mapInstance.current) {
+      const currentZoom = mapInstance.current.getZoom();
+      mapInstance.current.setZoom(currentZoom - 1);
+    }
+  };
+
+  const handleCenterMap = () => {
+    if (mapInstance.current) {
+      if (showNearby && userLocation) {
+        mapInstance.current.setCenter(userLocation);
+        mapInstance.current.setZoom(15);
+      } else {
+        mapInstance.current.setCenter({ lat: 1.3521, lng: 103.8198 });
+        mapInstance.current.setZoom(11);
+      }
+    }
+  };
+
+  const handleRetryLoad = () => {
+    loadRealData();
+  };
+
+  //Use Effects
+  useEffect(() => {
+    if (directionsMode && selectedLocation && directionsServiceRef.current) {
+      const request = {
+        origin: userLocation,
+        destination: { lat: selectedLocation.lat, lng: selectedLocation.lng },
+        travelMode: travelMode
+      };
+
+      directionsServiceRef.current.route(request, (result, status) => {
+        if (status === 'OK') {
+          setDirections(result);
+          directionsRendererRef.current.setDirections(result);
+        }
+      });
+    }
+  }, [travelMode]);
+
+  useEffect(() => {
+    initializeMap();
+    getInitialUserLocation();
+    
+    return () => {
+      clearMarkers();
+      if (markersRef.current.resizeObserver) {
+        markersRef.current.resizeObserver.disconnect();
+      }
+      if (userLocationMarkerRef.current) {
+        userLocationMarkerRef.current.setMap(null);
+      }
+      if (directionsRendererRef.current) {
+        directionsRendererRef.current.setMap(null);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const filtered = getFilteredLocations();
+    setFilteredLocations(filtered);
+    
+    if (mapInstance.current && !showNearby && !directionsMode) {
+      addMarkersToMap(filtered);
+    }
+  }, [allLocations, selectedFilter, searchQuery, showNearby]);
+
+  useEffect(() => {
+    const filtered = getFilteredNearbyLocations();
+    setFilteredNearbyLocations(filtered);
+    
+    if (mapInstance.current && showNearby && !directionsMode) {
+      addMarkersToMap(filtered);
+    }
+  }, [allNearbyLocations, selectedFilter, searchQuery, showNearby]);
+
 
   return (
     <div className="map-page">
@@ -76,20 +712,80 @@ const Map = ({ onLogout, onNavigate }) => {
 
       <main className="map-container">
         <aside className="map-sidebar">
+          <div className="search-section">
+            <div className="search-container">
+              <input
+                type="text"
+                placeholder="Search locations by name, address, or postal code..."
+                value={searchQuery}
+                onChange={(e) => handleSearch(e.target.value)}
+                className="search-input"
+              />
+              {searchQuery && (
+                <button 
+                  onClick={() => setSearchQuery('')}
+                  className="clear-search-btn"
+                  title="Clear search"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="filter-section">
             <h2 className="filter-title">Filter Locations</h2>
+
+            <div className="nearby-toggle-section">
+              <button
+                className={`nearby-toggle-btn ${showNearby ? 'active' : ''}`}
+                onClick={handleGetNearbyLocations}
+                disabled={locationLoading}
+              >
+                {locationLoading ? '🔄 Getting Location...' : '📍 Show Nearby Locations (2km)'}
+              </button>
+              
+              {showNearby && (
+                <div className="nearby-controls">
+                  <button
+                    className="refresh-location-btn"
+                    onClick={handleRefreshLocation}
+                    disabled={locationLoading}
+                  >
+                    🔄 Refresh Location
+                  </button>
+                  <button
+                    className="show-all-btn"
+                    onClick={handleShowAllLocations}
+                  >
+                    🗺️ Show All Locations
+                  </button>
+                </div>
+              )}
+              
+              {locationError && (
+                <div className="error-banner">
+                  <span>Location unavailable</span>
+                  <button onClick={handleGetNearbyLocations} className="retry-btn">
+                    Try Again
+                  </button>
+                </div>
+              )}
+            </div>
 
             <div className="filter-list">
               {locationTypes.map((location) => (
                 <button
                   key={location.id}
                   className={`filter-item ${selectedFilter === location.id ? 'filter-item-active' : ''}`}
-                  onClick={() => setSelectedFilter(location.id)}
+                  onClick={() => handleFilterChange(location.id)}
                 >
                   <span className="filter-emoji">{location.emoji}</span>
                   <div className="filter-info">
                     <span className="filter-name">{location.name}</span>
-                    <span className="filter-count">{location.count}</span>
+                    <span className="filter-count">
+                      {getLocationCount(location.id)}
+                    </span>
                   </div>
                 </button>
               ))}
@@ -97,69 +793,198 @@ const Map = ({ onLogout, onNavigate }) => {
           </div>
 
           <div className="nearby-section">
-            <h2 className="nearby-title">Nearby Locations</h2>
+            <div className="nearby-header">
+              <h2 className="nearby-title">
+                {searchQuery 
+                  ? `Search Results for "${searchQuery}"` 
+                  : showNearby 
+                    ? 'Nearby Locations' 
+                    : 'All Locations'
+                }
+                {showNearby && !searchQuery && <span className="nearby-badge">2km radius</span>}
+              </h2>
+              <div className="results-count">
+                {getSearchResultCount()}
+              </div>
+              {error && (
+                <div className="error-banner">
+                  <span>{error}</span>
+                  <button onClick={handleRetryLoad} className="retry-btn">Retry</button>
+                </div>
+              )}
+              {loading && <div className="loading-text">Loading locations...</div>}
+            </div>
 
             <div className="nearby-list">
-              {nearbyLocations.map((location) => (
-                <div key={location.id} className="nearby-item">
+              {getDisplayLocations().map((location) => (
+                <div
+                  key={location.id}
+                  className="nearby-item"
+                  onClick={() => handleLocationClick(location)}
+                  style={{ cursor: 'pointer' }}
+                >
                   <div className="nearby-avatar" style={{ backgroundColor: location.color }}>
                     <span className="avatar-initial">{location.initial}</span>
                   </div>
                   <div className="nearby-details">
                     <h3 className="nearby-name">{location.name}</h3>
                     <p className="nearby-address">{location.address}</p>
-                    <span className="nearby-badge" style={{ backgroundColor: location.color }}>
-                      {location.type}
-                    </span>
+                    {showNearby && userLocation && !searchQuery && (
+                      <p className="nearby-distance">
+                        📍 {(location.distance || calculateDistance(
+                          userLocation.lat, userLocation.lng,
+                          location.lat, location.lng
+                        )).toFixed(2)} km away
+                        {location.distance < 0.2 && <span className="very-close-tag"> • Very Close!</span>}
+                      </p>
+                    )}
+                    <div className="location-actions">
+                      <span className="nearby-badge" style={{ backgroundColor: location.color }}>
+                        {location.displayType || location.type}
+                      </span>
+                      {userLocation && (
+                        <button 
+                          className="directions-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            getDirections(location);
+                          }}
+                          title="Get directions"
+                        >
+                          🗺️
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
+              {getDisplayLocations().length === 0 && !loading && !error && (
+                <div className="no-locations">
+                  {searchQuery 
+                    ? `No locations found for "${searchQuery}"` 
+                    : showNearby 
+                      ? 'No nearby locations found within 2km.' 
+                      : 'No locations found for this filter.'
+                  }
+                </div>
+              )}
             </div>
 
-            <button className="view-all-btn">View all 8 locations</button>
+            {(showNearby || searchQuery) && (
+              <button 
+                className="view-all-btn"
+                onClick={handleShowAllLocations}
+              >
+                🗺️ Show All Locations
+              </button>
+            )}
           </div>
         </aside>
 
         <div className="map-content">
           <div className="map-display">
-            <div className="map-placeholder">
-              <p className="map-message">Map integration would go here</p>
-              <p className="map-hint">(Google Maps, Mapbox, or OpenStreetMap)</p>
-            </div>
+            <div
+              ref={mapRef}
+              id="map"
+              className="google-map-container"
+              style={{
+                width: '100%',
+                height: '100%',
+                position: 'absolute',
+                top: 0,
+                left: 0
+              }}
+            />
+
+            {directionsMode && (
+              <div className="directions-controls">
+                <div className="directions-header">
+                  <h4>Directions</h4>
+                  <button 
+                    className="close-directions-btn"
+                    onClick={clearDirections}
+                    title="Close directions"
+                  >
+                    ✕
+                  </button>
+                </div>
+                
+                <div className="travel-mode-selector">
+                  <label>Travel Mode:</label>
+                  <select 
+                    value={travelMode} 
+                    onChange={(e) => setTravelMode(e.target.value)}
+                    className="mode-select"
+                  >
+                    <option value="WALKING">Walking</option>
+                    <option value="DRIVING">Driving</option>
+                    <option value="BICYCLING">Cycling</option>
+                    <option value="TRANSIT">Transit</option>
+                  </select>
+                </div>
+
+                {directions && (
+                  <div className="directions-info">
+                    <div className="route-summary">
+                      <strong>Route Summary:</strong>
+                      <div>
+                        Distance: {directions.routes[0].legs[0].distance.text}
+                      </div>
+                      <div>
+                        Duration: {directions.routes[0].legs[0].duration.text}
+                      </div>
+                    </div>
+                    
+                    <div className="steps-list">
+                      <strong>Steps:</strong>
+                      {directions.routes[0].legs[0].steps.map((step, index) => (
+                        <div key={index} className="step-item">
+                          <div dangerouslySetInnerHTML={{ __html: step.instructions }} />
+                          <small>{step.distance.text}</small>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="map-controls">
-              <button className="control-btn" aria-label="Zoom in">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path fillRule="evenodd" clipRule="evenodd" d="M10 3C10.2652 3 10.5196 3.10536 10.7071 3.29289C10.8946 3.48043 11 3.73478 11 4V9H16C16.2652 9 16.5196 9.10536 16.7071 9.29289C16.8946 9.48043 17 9.73478 17 10C17 10.2652 16.8946 10.5196 16.7071 10.7071C16.5196 10.8946 16.2652 11 16 11H11V16C11 16.2652 10.8946 16.5196 10.7071 16.7071C10.5196 16.8946 10.2652 17 10 17C9.73478 17 9.48043 16.8946 9.29289 16.7071C9.10536 16.5196 9 16.2652 9 16V11H4C3.73478 11 3.48043 10.8946 3.29289 10.7071C3.10536 10.5196 3 10.2652 3 10C3 9.73478 3.10536 9.48043 3.29289 9.29289C3.48043 9.10536 3.73478 9 4 9H9V4C9 3.73478 9.10536 3.48043 9.29289 3.29289C9.48043 3.10536 9.73478 3 10 3Z" fill="black"/>
+              <button className="control-btn" aria-label="Zoom in" onClick={handleZoomIn}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
                 </svg>
               </button>
-              <button className="control-btn" aria-label="Zoom out">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path fillRule="evenodd" clipRule="evenodd" d="M3 10C3 9.73478 3.10536 9.48043 3.29289 9.29289C3.48043 9.10536 3.73478 9 4 9H16C16.2652 9 16.5196 9.10536 16.7071 9.29289C16.8946 9.48043 17 9.73478 17 10C17 10.2652 16.8946 10.5196 16.7071 10.7071C16.5196 10.8946 16.2652 11 16 11H4C3.73478 11 3.48043 10.8946 3.29289 10.7071C3.10536 10.5196 3 10.2652 3 10Z" fill="black"/>
+              <button className="control-btn" aria-label="Zoom out" onClick={handleZoomOut}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M19 13H5v-2h14v2z"/>
                 </svg>
               </button>
-              <button className="control-btn" aria-label="Center map">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path fillRule="evenodd" clipRule="evenodd" d="M5.05002 4.04999C6.36284 2.73717 8.14341 1.99963 10 1.99963C11.8566 1.99963 13.6372 2.73717 14.95 4.04999C16.2628 5.36281 17.0004 7.14338 17.0004 8.99999C17.0004 10.8566 16.2628 12.6372 14.95 13.95L10 18.9L5.05002 13.95C4.39993 13.3 3.88425 12.5283 3.53242 11.6789C3.1806 10.8296 2.99951 9.9193 2.99951 8.99999C2.99951 8.08068 3.1806 7.17037 3.53242 6.32104C3.88425 5.47172 4.39993 4.70001 5.05002 4.04999ZM10 11C10.5304 11 11.0392 10.7893 11.4142 10.4142C11.7893 10.0391 12 9.53042 12 8.99999C12 8.46956 11.7893 7.96085 11.4142 7.58578C11.0392 7.2107 10.5304 6.99999 10 6.99999C9.46958 6.99999 8.96088 7.2107 8.5858 7.58578C8.21073 7.96085 8.00002 8.46956 8.00002 8.99999C8.00002 9.53042 8.21073 10.0391 8.5858 10.4142C8.96088 10.7893 9.46958 11 10 11Z" fill="black"/>
+              <button className="control-btn" aria-label="Center map" onClick={handleCenterMap}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/>
                 </svg>
               </button>
+              {showNearby && (
+                <button 
+                  className="control-btn refresh-btn" 
+                  aria-label="Refresh location" 
+                  onClick={handleRefreshLocation}
+                  disabled={locationLoading}
+                >
+                  {locationLoading ? '🔄' : '📍'}
+                </button>
+              )}
             </div>
 
             <div className="map-legend">
-              <div className="legend-header">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path fillRule="evenodd" clipRule="evenodd" d="M18 10C18 12.1217 17.1571 14.1566 15.6569 15.6569C14.1566 17.1571 12.1217 18 10 18C7.87827 18 5.84344 17.1571 4.34315 15.6569C2.84285 14.1566 2 12.1217 2 10C2 7.87827 2.84285 5.84344 4.34315 4.34315C5.84344 2.84285 7.87827 2 10 2C12.1217 2 14.1566 2.84285 15.6569 4.34315C17.1571 5.84344 18 7.87827 18 10ZM11 6C11 6.26522 10.8946 6.51957 10.7071 6.70711C10.5196 6.89464 10.2652 7 10 7C9.73478 7 9.48043 6.89464 9.29289 6.70711C9.10536 6.51957 9 6.26522 9 6C9 5.73478 9.10536 5.48043 9.29289 5.29289C9.48043 5.10536 9.73478 5 10 5C10.2652 5 10.5196 5.10536 10.7071 5.29289C10.8946 5.48043 11 5.73478 11 6ZM9 9C8.73478 9 8.48043 9.10536 8.29289 9.29289C8.10536 9.48043 8 9.73478 8 10C8 10.2652 8.10536 10.5196 8.29289 10.7071C8.48043 10.8946 8.73478 11 9 11V14C9 14.2652 9.10536 14.5196 9.29289 14.7071C9.48043 14.8946 9.73478 15 10 15H11C11.2652 15 11.5196 14.8946 11.7071 14.7071C11.8946 14.5196 12 14.2652 12 14C12 13.7348 11.8946 13.4804 11.7071 13.2929C11.5196 13.1054 11.2652 13 11 13V10C11 9.73478 10.8946 9.48043 10.7071 9.29289C10.5196 9.10536 10.2652 9 10 9H9Z" fill="black"/>
-                </svg>
-                <h3 className="legend-title">Legend</h3>
-              </div>
-              <div className="legend-list">
-                {legendItems.map((item, index) => (
-                  <div key={index} className="legend-item">
-                    <span className="legend-dot" style={{ backgroundColor: item.color }}></span>
-                    <span className="legend-label">{item.name}</span>
-                  </div>
-                ))}
-              </div>
+              <h3 className="legend-title">Legend</h3>
+              {legendItems.map((item, index) => (
+                <div key={index} className="legend-item">
+                  <div className="legend-color" style={{ backgroundColor: item.color }}></div>
+                  <span className="legend-label">{item.name}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>

@@ -48,6 +48,9 @@ app.use('/marketplace', marketplaceRoutes);
 app.use('/cartOrder', cartOrderRoutes);
 
 
+const mapRoutes = require('./routes/mapRoutes');
+app.use('/api/map', mapRoutes);
+
 // Get all users
 app.get('/users', async (req, res) => {
   const { data, error } = await supabase.from('users').select('*');

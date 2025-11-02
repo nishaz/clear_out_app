@@ -12,10 +12,12 @@
   "license": "ISC",
   "dependencies": {
     "@supabase/supabase-js": "^2.57.2",
+    "axios": "^1.12.2",
     "cors": "^2.8.5",
     "dotenv": "^17.2.2",
     "express": "^5.1.0",
     "express-fileupload": "^1.5.1",
+    "node-cache": "^5.1.2",
     "pg": "^8.16.3"
   }
 }

@@ -141,7 +141,13 @@ function App() {
       case 'profile':
         return <Profile onLogout={handleLogout} onNavigate={handleNavigation} />;
       case 'map':
-        return <Map onLogout={handleLogout} onNavigate={handleNavigation} />;
+        return (
+          <Map 
+            key={currentPage === 'map' ? 'map-active' : 'map-inactive'}
+            onLogout={handleLogout} 
+            onNavigate={handleNavigation} 
+          />
+        );
       case 'home':
       default:
         return (
