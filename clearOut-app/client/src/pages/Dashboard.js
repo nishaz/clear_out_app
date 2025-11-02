@@ -4,7 +4,7 @@ import '../styles/Dashboard.css';
 import '../styles/BroadcastsSection.css';
 import '../styles/RecyclingStats.css';
 
-const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast }) => {
+const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user }) => { 
   const [activeTab, setActiveTab] = useState('Home');
   const [broadcastView, setBroadcastView] = useState('mine');
   const [statsView, setStatsView] = useState('month');
@@ -63,7 +63,13 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast }) => {
 
   return (
     <div className="dashboard">
-      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onNavigate={onNavigate} onLogout={onLogout} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onNavigate={onNavigate} 
+        onLogout={onLogout} 
+        user={user}  
+      />
 
       <main className="dashboard-content">
         <section className="hero-section">

@@ -7,7 +7,7 @@ import { marketService } from '../services/marketService';
 import { cartOrderService } from '../services/cartOrderService';
 import '../styles/Marketplace.css';
 
-const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
+const Marketplace = ({ onLogout, onNavigate, onShowCreateListing, user }) => {  
   const [activeTab, setActiveTab] = useState('Marketplace');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -198,7 +198,13 @@ const Marketplace = ({ onLogout, onNavigate, onShowCreateListing }) => {
 
   return (
     <div className="marketplace">
-      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} onNavigate={onNavigate} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onLogout={onLogout} 
+        onNavigate={onNavigate} 
+        user={user}  
+      />
 
       <main className="marketplace-content">
         {/* Search & Action Buttons */}

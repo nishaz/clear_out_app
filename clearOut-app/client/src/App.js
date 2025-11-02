@@ -9,6 +9,7 @@ import Checkout from './pages/Checkout';
 import CreateListing from './pages/CreateListing';
 import CreateBroadcast from './pages/CreateBroadcast';
 import Map from './pages/Map';
+import AdminFunctions from './pages/AdminFunctions'; // ADDED THIS IMPORT
 import ProtectedRoute from './components/protectedRoute';
 import { authService } from './services/authService';
 import './App.css';
@@ -24,7 +25,7 @@ function App() {
   const [loading, setLoading] = useState(true); 
   const [editingListing, setEditingListing] = useState(null);
 
-  //Check if user is already logged in on app start
+  // Check if user is already logged in on app start
   useEffect(() => {
     checkExistingAuth();
   }, []);
@@ -109,7 +110,7 @@ function App() {
     setShowCreateBroadcast(false);
   };
 
-  // Routing pages- Decide what to show
+  // ADD ADMIN PAGE TO ROUTING
   const renderCurrentPage = () => {
     switch(currentPage) {
       case 'marketplace':
@@ -118,6 +119,7 @@ function App() {
             onLogout={handleLogout}
             onNavigate={handleNavigation}
             onShowCreateListing={handleShowCreateListing}
+            user={user} 
           />
         );
       case 'listing-details':
@@ -126,26 +128,36 @@ function App() {
             onLogout={handleLogout}
             onNavigate={handleNavigation}
             listing={selectedListing}
+            user={user} 
           />
         );
       case 'cart':
-        return <Cart onLogout={handleLogout} onNavigate={handleNavigation} />;
+        return <Cart onLogout={handleLogout} onNavigate={handleNavigation} user={user} />; 
       case 'checkout':
         return (
           <Checkout
             onLogout={handleLogout}
             onNavigate={handleNavigation}
             checkoutData={checkoutData}
+            user={user} 
           />
         );
       case 'profile':
-        return <Profile onLogout={handleLogout} onNavigate={handleNavigation} />;
+        return <Profile onLogout={handleLogout} onNavigate={handleNavigation} user={user} />; 
       case 'map':
         return (
           <Map 
             key={currentPage === 'map' ? 'map-active' : 'map-inactive'}
             onLogout={handleLogout} 
-            onNavigate={handleNavigation} 
+            onNavigate={handleNavigation} user={user} 
+          />
+        ); 
+      case 'admin': // ADD THIS CASE
+        return (
+          <AdminFunctions 
+            onLogout={handleLogout} 
+            onNavigate={handleNavigation}
+            user={user} 
           />
         );
       case 'home':
@@ -155,6 +167,7 @@ function App() {
             onLogout={handleLogout}
             onNavigate={handleNavigation}
             onShowCreateBroadcast={handleShowCreateBroadcast}
+            user={user} 
           />
         );
     }
@@ -189,7 +202,6 @@ function App() {
         </>
       ) : (
         <LoginPage onLogin={handleLogin} onRegister={handleRegister} />
-
       )}
     </div>
   );

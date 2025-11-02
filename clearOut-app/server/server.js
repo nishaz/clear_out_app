@@ -1,5 +1,5 @@
 // Load environment variables
-require('dotenv').config(); // must be first
+require('dotenv').config();
 
 // Import modules
 const express = require('express');
@@ -8,7 +8,14 @@ const { createClient } = require('@supabase/supabase-js');
 
 // Initialize Express
 const app = express();
-app.use(cors());
+
+// CORS
+app.use(cors({
+  origin: 'http://localhost:3000',
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+}));
+
 
 // Body parsers and file upload must be configured before routes
 app.use(express.json({ limit: '100mb' }));
@@ -32,9 +39,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Initialize Supabase client
+// Initialize Supabase client using environment variables
 const supabase = createClient(
-  process.env.supabaseUrl, // from .env
+  process.env.supabaseUrl,
   process.env.supabaseKey
 );
 
@@ -51,11 +58,18 @@ app.use('/cartOrder', cartOrderRoutes);
 const mapRoutes = require('./routes/mapRoutes');
 app.use('/api/map', mapRoutes);
 
-// Get all users
-app.get('/users', async (req, res) => {
-  const { data, error } = await supabase.from('users').select('*');
-  if (error) return res.status(500).json({ error: error.message });
-  res.json(data);
+// Use the same supabase instance from auth.js for admin routes
+const adminRoutes = require('./routes/admin');
+app.use('/api/admin', adminRoutes(authSupabase || supabase)); // Use authSupabase if available, otherwise fallback
+
+// verify admin routes are working
+app.get('/api/admin/test', (req, res) => {
+  res.json({ message: 'Admin routes are working!' });
+});
+
+// check
+app.get('/health', (req, res) => {
+  res.json({ status: 'Server is running', timestamp: new Date().toISOString() });
 });
 
 

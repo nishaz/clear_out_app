@@ -217,3 +217,38 @@
     min-height: 60px;
   }
 }
+
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #666;
+  font-size: 14px;
+}
+
+.user-email {
+  font-weight: 500;
+}
+
+.user-role {
+  background: #4318D1;
+  color: white;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.nav-menu {
+  display: flex;
+  gap: 8px;
+}
+
+.nav-link {
+  /* Your existing nav-link styles */
+  background: none;
+  border: none;
+  cursor: pointer;
+  /* Add the rest of your nav-link styles here */
+}

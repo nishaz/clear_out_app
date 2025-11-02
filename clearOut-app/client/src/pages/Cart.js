@@ -5,7 +5,7 @@ import Input from '../components/Input';
 import { cartOrderService } from '../services/cartOrderService';
 import '../styles/Cart.css';
 
-const Cart = ({ onLogout, onNavigate }) => {
+const Cart = ({ onLogout, onNavigate, user }) => { 
   const [activeTab, setActiveTab] = useState('Food Rescue');
   const [promoCode, setPromoCode] = useState('');
   const [cartItems, setCartItems] = useState([]);
@@ -112,7 +112,13 @@ const Cart = ({ onLogout, onNavigate }) => {
 
   return (
     <div className="cart-page">
-      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} onNavigate={onNavigate} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onLogout={onLogout} 
+        onNavigate={onNavigate} 
+        user={user}  
+      />
 
       <main className="cart-content">
         <div className="cart-header">

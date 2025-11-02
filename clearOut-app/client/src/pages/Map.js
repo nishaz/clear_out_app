@@ -4,7 +4,7 @@ import Navigation from '../components/Navigation';
 import { mapService } from '../services/mapService';
 import '../styles/Map.css';
 
-const Map = ({ onLogout, onNavigate }) => {
+const Map = ({ onLogout, onNavigate, user }) => { 
   const [activeTab] = useState('Map');
   const [selectedFilter, setSelectedFilter] = useState('ewaste');
   const [allLocations, setAllLocations] = useState([]);
@@ -708,7 +708,13 @@ const Map = ({ onLogout, onNavigate }) => {
 
   return (
     <div className="map-page">
-      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onNavigate={onNavigate} onLogout={onLogout} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={handleTabChange} 
+        onNavigate={onNavigate} 
+        onLogout={onLogout} 
+        user={user}  
+      />
 
       <main className="map-container">
         <aside className="map-sidebar">
