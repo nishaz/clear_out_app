@@ -74,13 +74,9 @@ const Navigation = ({ activeTab = 'Home', onTabChange, onLogout, onNavigate, use
           ))}
         </nav>
 
-        <div className="user-info">
-          <span className="user-email">{currentUser?.email}</span>
-          <span className="user-role">({currentUser?.role})</span>
-          <button className="logout-button" onClick={handleLogoutClick}>
-            Logout
-          </button>
-        </div>
+        <button className="logout-button" onClick={handleLogoutClick}>
+          Logout
+        </button>
       </div>
     </header>
   );

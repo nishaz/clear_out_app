@@ -75,6 +75,7 @@
 
 .listing-details {
   margin-bottom: 16px;
+  min-height: 0;
 }
 
 .detail-item {
