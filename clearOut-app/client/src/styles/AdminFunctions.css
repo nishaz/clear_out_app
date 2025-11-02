@@ -17,6 +17,10 @@
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
 }
 
+.user-display {
+  padding: 0 24px 16px 24px;
+}
+
 .admin-sidebar-title {
   color: #4186f5;
   font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;

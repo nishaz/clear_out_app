@@ -21,16 +21,17 @@ const Navigation = ({ activeTab = 'Home', onTabChange, onLogout, onNavigate, use
     }
   }, [user]);
 
-  const navigationItems = [
+  let navigationItems = [
     { id: 'home', label: 'Home' },
     { id: 'marketplace', label: 'Marketplace' },
     { id: 'map', label: 'Map' },
     { id: 'profile', label: 'Profile' }
   ];
 
-  // Add admin link if user is admin 
+  // If admin, remove map and profile from nav and add Admin link
   if (currentUser && currentUser.role === 'admin') {
-    console.log('Adding Admin link to navigation for user:', currentUser.email);
+    console.log('Setting navigation for admin user:', currentUser.email);
+    navigationItems = navigationItems.filter((i) => i.id !== 'map' && i.id !== 'profile');
     navigationItems.push({ id: 'admin', label: 'Admin' });
   }
 

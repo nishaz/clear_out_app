@@ -242,13 +242,19 @@
 
 .nav-menu {
   display: flex;
-  gap: 8px;
+  gap: 36px; /* increased spacing between nav buttons */
 }
 
 .nav-link {
-  /* Your existing nav-link styles */
+  /* Add padding to increase clickable area */
   background: none;
   border: none;
   cursor: pointer;
-  /* Add the rest of your nav-link styles here */
+  padding: 8px 10px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.nav-link:hover {
+  background: #F8FAFC;
 }

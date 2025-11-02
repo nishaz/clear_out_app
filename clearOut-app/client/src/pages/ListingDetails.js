@@ -13,6 +13,17 @@ const ListingDetails = ({ onLogout, onNavigate, listing, user }) => {
   const [error, setError] = useState(null);
   const [sellerName, setSellerName] = useState('');
 
+  const isAdmin = (() => {
+  if (user && user.role) return user.role === 'admin';
+  try {
+    const u = localStorage.getItem('user');
+    if (u) return JSON.parse(u).role === 'admin';
+  } catch (e) {
+    // ignore
+  }
+  return false;
+})();
+
   const handleTabChange = (tabId) => {
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
   };
@@ -160,21 +171,6 @@ const ListingDetails = ({ onLogout, onNavigate, listing, user }) => {
 
             <div className="divider"></div>
 
-            {/* PayNow Information */}
-            {/* {listingData.paynow_qr_url && (
-              <div className="info-section">
-                <h3 className="section-title">PayNow QR Code</h3>
-                <div className="paynow-info">
-                  <img src={listingData.paynow_qr_url} alt="PayNow QR Code" className="paynow-qr" />
-                  {listingData.paynow_recipient && (
-                    <p>Recipient: {listingData.paynow_recipient}</p>
-                  )}
-                </div>
-              </div>
-            )} */}
-
-            <div className="divider"></div>
-
             <div className="seller-section">
               <h3 className="section-title">Seller Information</h3>
               <div className="seller-info">
@@ -191,14 +187,13 @@ const ListingDetails = ({ onLogout, onNavigate, listing, user }) => {
             <div className="divider"></div>
 
             {/* Action buttons */}
-            <div className="action-buttons">
-              {/* <Button variant="secondary" className="contact-button">
-                Contact Seller
-              </Button> */}
+            {!isAdmin && (
+              <div className="action-buttons">
               <Button variant="primary" className="cart-button" onClick={addToCart}>
                 Add to Cart
               </Button>
             </div>
+            )}
           </div>
         </section>
       </main>
