@@ -1,4 +1,3 @@
-require('dotenv').config();
 const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -100,9 +99,7 @@ router.get('/cart', authenticateUser, async (req, res) => {
           quantity,
           condition,
           category,
-          ownerID,
-          paynow_qr_url,
-          paynow_recipient
+          ownerID
         )
       `)
       .eq('user_id', userId)
@@ -117,133 +114,6 @@ router.get('/cart', authenticateUser, async (req, res) => {
   } catch (error) {
     console.error('Cart endpoint error:', error);
     res.status(500).json({ error: 'Failed to fetch cart' });
-  }
-});
-
-// POST /marketplace/cart/update - Update cart item quantity
-router.post('/cart/update', authenticateUser, async (req, res) => {
-  try {
-    const { listingID, quantity } = req.body;
-    const userId = req.user.id;
-
-    if (!listingID || quantity < 0) {
-      return res.status(400).json({ error: 'Invalid listingID or quantity' });
-    }
-
-    if (quantity <= 0) {
-      const { data, error } = await supabase
-        .from('cart_items')
-        .delete()
-        .eq('user_id', userId)
-        .eq('listingID', listingID)
-        .select();
-      if (error) throw error;
-      return res.json({ message: 'Item removed from cart', cartItem: data });
-    }
-
-    const { data: listing, error: listingError } = await supabase
-      .from('listings')
-      .select('*')
-      .eq('listingID', listingID)
-      .single();
-    if (listingError || !listing) {
-      return res.status(404).json({ error: 'Listing not found' });
-    }
-    if (listing.quantity < quantity) {
-      return res.status(400).json({ error: 'Insufficient stock' });
-    }
-
-    const { data, error } = await supabase
-      .from('cart_items')
-      .update({ quantity })
-      .eq('user_id', userId)
-      .eq('listingID', listingID)
-      .select();
-    
-    if (error) {
-      console.error('Error updating cart:', error);
-      return res.status(500).json({ error: error.message });
-    }
-
-    res.json({ message: 'Cart updated', cartItem: data });
-  } catch (error) {
-    console.error('Update cart endpoint error:', error);
-    res.status(500).json({ error: 'Failed to update cart' });
-  }
-});
-
-// POST /marketplace/cart/remove - Remove item from cart
-router.post('/cart/remove', authenticateUser, async (req, res) => {
-  try {
-    const { listingID } = req.body;
-    const userId = req.user.id;
-
-    if (!listingID) {
-      return res.status(400).json({ error: 'Invalid listingID' });
-    }
-
-    const { data, error } = await supabase
-      .from('cart_items')
-      .delete()
-      .eq('user_id', userId)
-      .eq('listingID', listingID)
-      .select();
-    
-    if (error) {
-      console.error('Error removing from cart:', error);
-      return res.status(500).json({ error: error.message });
-    }
-
-    res.json({ message: 'Item removed from cart', cartItem: data });
-  } catch (error) {
-    console.error('Remove from cart endpoint error:', error);
-    res.status(500).json({ error: 'Failed to remove item from cart' });
-  }
-});
-
-// POST /marketplace/stripe/payment-intent - Create a mock Stripe PaymentIntent
-router.post('/stripe/payment-intent', authenticateUser, async (req, res) => {
-  try {
-    const { amount, currency, cardNumber, cardExpiry, cardCVC, cardName, cardZip } = req.body;
-    
-    if (!amount || amount <= 0) {
-      return res.status(400).json({ error: 'Invalid payment amount' });
-    }
-
-    // Mock card validation
-    if (!cardNumber || cardNumber.replace(/\s/g, '').length < 16) {
-      return res.status(400).json({ error: 'Invalid card number' });
-    }
-
-    if (!cardExpiry || !cardCVC || !cardName) {
-      return res.status(400).json({ error: 'Missing required card details' });
-    }
-
-    // Mock payment processing - simulate Stripe API call
-    // In a real implementation, you would use:
-    // const paymentIntent = await stripe.paymentIntents.create({
-    //   amount: amount,
-    //   currency: currency || 'sgd',
-    //   metadata: { integration_check: 'accept_a_payment' }
-    // });
-
-    // Mock successful payment
-    const mockPaymentIntent = {
-      id: 'pi_mock_' + Date.now(),
-      amount: amount,
-      currency: currency || 'sgd',
-      status: 'succeeded',
-      client_secret: 'pi_mock_secret_' + Date.now()
-    };
-
-    res.json({
-      success: true,
-      paymentIntent: mockPaymentIntent,
-      message: 'Payment processed successfully (mock)'
-    });
-  } catch (error) {
-    console.error('Stripe payment intent error:', error);
-    res.status(500).json({ error: 'Failed to create payment intent' });
   }
 });
 
@@ -263,9 +133,7 @@ router.post('/checkout', authenticateUser, async (req, res) => {
           listingID,
           price,
           quantity,
-          ownerID,
-          paynow_qr_url,
-          paynow_recipient
+          ownerID
         )
       `)
       .eq('user_id', userId)
@@ -295,6 +163,8 @@ router.post('/checkout', authenticateUser, async (req, res) => {
     console.log('🛒 CHECKOUT: Orders by seller:', Object.keys(ordersBySeller));
 
     const createdOrders = [];
+    let buyerPointsToAdd = 0;
+
     for (const [sellerId, items] of Object.entries(ordersBySeller)) {
       console.log('🛒 CHECKOUT: Processing seller:', sellerId, 'with', items.length, 'items');
       
@@ -304,6 +174,8 @@ router.post('/checkout', authenticateUser, async (req, res) => {
         totalAmount += item.listings.price * item.quantity;
         totalQuantity += item.quantity;
       });
+
+      buyerPointsToAdd += totalQuantity * 5;
 
       console.log('🛒 CHECKOUT: Creating order for seller', sellerId, '- Amount:', totalAmount, 'Quantity:', totalQuantity);
 
@@ -326,64 +198,95 @@ router.post('/checkout', authenticateUser, async (req, res) => {
         throw orderError;
       }
 
-      // Update listing status to 'sold' and decrement inventory for all unique listings in this order
+      try {
+        const { data: sellerData, error: sellerErr } = await supabase
+          .from('users')
+          .select('points')
+          .eq('id', sellerId)
+          .single();
+        if (!sellerErr && sellerData) {
+          const currentPoints = sellerData.points || 0;
+          const sellerPointsToAdd = totalQuantity * 5; // 5 points per item
+          const updatedPoints = currentPoints + sellerPointsToAdd;
+          const { error: updateSellerErr } = await supabase
+            .from('users')
+            .update({ points: updatedPoints })
+            .eq('id', sellerId);
+          if (updateSellerErr) console.warn('Could not update seller points:', updateSellerErr);
+          else console.log(`✅ Seller ${sellerId} awarded ${sellerPointsToAdd} points (now ${updatedPoints})`);
+        }
+      } catch (e) {
+        console.warn('Error awarding points to seller:', e);
+      }
+      
       const listingUpdates = {};
       items.forEach(item => {
         const listingID = item.listings.listingID;
         if (!listingUpdates[listingID]) {
-          listingUpdates[listingID] = { quantityOrdered: 0 };
+          listingUpdates[listingID] = { 
+            quantityOrdered: 0,
+            currentQuantity: item.listings.quantity // Store original quantity
+          };
         }
         listingUpdates[listingID].quantityOrdered += item.quantity;
       });
 
-      // Process each unique listing
       for (const [listingID, updateInfo] of Object.entries(listingUpdates)) {
-        // Get current listing to check quantity
-        const { data: currentListing, error: getListingError } = await supabase
-          .from('listings')
-          .select('quantity')
-          .eq('listingID', listingID)
-          .single();
-
-        if (getListingError) {
-          console.warn('Warning: Could not fetch listing', listingID, 'for update:', getListingError);
-          continue;
+        console.log('🛒 CHECKOUT: Updating listing', listingID, '- Ordered:', updateInfo.quantityOrdered, 'Current:', updateInfo.currentQuantity);
+        
+        const newQuantity = Math.max(0, updateInfo.currentQuantity - updateInfo.quantityOrdered);
+        
+        const updateData = { 
+          quantity: newQuantity 
+        };
+        
+        if (newQuantity === 0) {
+          updateData.status = 'sold';
+          console.log('✅ Marking listing', listingID, 'as SOLD (quantity reached 0)');
+        } else {
+          console.log('✅ Updating listing', listingID, 'quantity to', newQuantity, '(still available)');
         }
 
-        // Update status to 'sold'
-        const { error: statusError } = await supabase
+        const { error: updateError } = await supabase
           .from('listings')
-          .update({ status: 'sold' })
+          .update(updateData)
           .eq('listingID', listingID);
         
-        if (statusError) {
-          console.warn('Warning: Could not update listing status to sold for listingID:', listingID, statusError);
+        if (updateError) {
+          console.warn('Warning: Could not update listing', listingID, ':', updateError);
         } else {
-          console.log('✅ Updated listing', listingID, 'status to sold');
-        }
-
-        // Decrement inventory
-        const newQuantity = Math.max(0, (currentListing.quantity || 0) - updateInfo.quantityOrdered);
-        const { error: inventoryError } = await supabase
-          .from('listings')
-          .update({ quantity: newQuantity })
-          .eq('listingID', listingID);
-        
-        if (inventoryError) {
-          console.warn('Warning: Could not update inventory for listingID:', listingID, inventoryError);
-        } else {
-          console.log('✅ Updated listing', listingID, 'inventory to', newQuantity);
+          console.log('✅ Successfully updated listing', listingID);
         }
       }
 
       createdOrders.push({
-        orderId: order.orderID || order.id, // Fix: use correct field name
+        orderId: order.orderID || order.id,
         sellerId,
         totalAmount,
         items: items.map(i => ({ listingID: i.listingID, price: i.listings.price, quantity: i.quantity })),
-        paynow_qr_url: items[0].listings.paynow_qr_url,
-        paynow_recipient: items[0].listings.paynow_recipient
       });
+    }
+
+    try {
+      if (buyerPointsToAdd > 0) {
+        const { data: buyerData, error: buyerErr } = await supabase
+          .from('users')
+          .select('points')
+          .eq('id', userId)
+          .single();
+        if (!buyerErr && buyerData) {
+          const currentBuyerPoints = buyerData.points || 0;
+          const updatedBuyerPoints = currentBuyerPoints + buyerPointsToAdd;
+          const { error: updateBuyerErr } = await supabase
+            .from('users')
+            .update({ points: updatedBuyerPoints })
+            .eq('id', userId);
+          if (updateBuyerErr) console.warn('Could not update buyer points:', updateBuyerErr);
+          else console.log(`✅ Buyer ${userId} awarded ${buyerPointsToAdd} points (now ${updatedBuyerPoints})`);
+        }
+      }
+    } catch (e) {
+      console.warn('Error awarding points to buyer:', e);
     }
 
     // Clear cart
@@ -394,20 +297,22 @@ router.post('/checkout', authenticateUser, async (req, res) => {
     if (clearError) console.warn('Warning: Could not clear cart after order creation:', clearError);
 
     const data = createdOrders;
-    
+
     console.log('🛒 CHECKOUT: Successfully created', createdOrders.length, 'orders');
-    
+
     res.json({ 
       message: 'Orders created successfully', 
       orders: data,
+      pointsAwarded: {
+        buyer: buyerPointsToAdd,
+      },
       paymentInstructions: data.map(order => ({
         orderId: order.orderId,
         sellerId: order.sellerId,
-        totalAmount: order.totalAmount,
-        paynow_qr_url: order.paynow_qr_url,
-        paynow_recipient: order.paynow_recipient
+        totalAmount: order.totalAmount
       }))
     });
+
   } catch (error) {
     console.error('🛒 CHECKOUT: Checkout endpoint error:', error);
     res.status(500).json({ error: 'Failed to process checkout' });

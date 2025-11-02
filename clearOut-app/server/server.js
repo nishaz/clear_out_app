@@ -49,29 +49,14 @@ const supabase = createClient(
 const authRoutes = require('./routes/auth');
 const marketplaceRoutes = require('./routes/marketplace');
 const cartOrderRoutes = require('./routes/cartOrder');
+const adminRoutes = require('./routes/admin');
+const mapRoutes = require('./routes/mapRoutes');
 
 app.use('/auth', authRoutes);
 app.use('/marketplace', marketplaceRoutes);
 app.use('/cartOrder', cartOrderRoutes);
-
-
-const mapRoutes = require('./routes/mapRoutes');
 app.use('/api/map', mapRoutes);
-
-// Use the same supabase instance from auth.js for admin routes
-const adminRoutes = require('./routes/admin');
-app.use('/api/admin', adminRoutes(authSupabase || supabase)); // Use authSupabase if available, otherwise fallback
-
-// verify admin routes are working
-app.get('/api/admin/test', (req, res) => {
-  res.json({ message: 'Admin routes are working!' });
-});
-
-// check
-app.get('/health', (req, res) => {
-  res.json({ status: 'Server is running', timestamp: new Date().toISOString() });
-});
-
+app.use('/api/admin', adminRoutes); 
 
 // Server listen
 const port = process.env.PORT || 5000;

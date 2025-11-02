@@ -102,9 +102,7 @@ router.post('/listings', authenticateUser, async (req, res) => {
       price,
       quantity,
       condition,
-      category,
-      paynow_qr_url,
-      paynow_recipient
+      category
     } = Object.keys(listingData).length ? listingData : (req.body || {});
     if (!title || !description || (!price && price !== 0) || quantity == null || !condition || !category) {
       return res.status(400).json({ error: 'Missing required fields' });
@@ -153,8 +151,6 @@ router.post('/listings', authenticateUser, async (req, res) => {
         category,
         ownerID: req.user.id,
         status: 'active',
-        paynow_qr_url: paynow_qr_url || null,
-        paynow_recipient: paynow_recipient || null,
         image_url: image_url || null
       })
       .select()
@@ -197,9 +193,7 @@ router.put('/listings/:id', authenticateUser, async (req, res) => {
       price,
       quantity,
       condition,
-      category,
-      paynow_qr_url,
-      paynow_recipient
+      category
     } = listingData;
 
     let image_url = existingListing.image_url;
@@ -245,8 +239,6 @@ router.put('/listings/:id', authenticateUser, async (req, res) => {
       quantity,
       condition,
       category,
-      paynow_qr_url: paynow_qr_url || null,
-      paynow_recipient: paynow_recipient || null,
       image_url,
       updated_at: new Date().toISOString()
     };

@@ -39,27 +39,30 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user }) => {
     }
   ];
 
-  const statsData = {
-    month: [
-      { id: 1, category: 'Electronics', items: 487, percentage: 65, color: '#3B82F6' },
-      { id: 2, category: 'Plastic', items: 292, percentage: 52, color: '#10B981' },
-      { id: 3, category: 'Paper', items: 623, percentage: 78, color: '#F59E0B' },
-      { id: 4, category: 'Metal', items: 345, percentage: 43, color: '#8B5CF6' }
-    ],
-    year: [
-      { id: 1, category: 'Electronics', items: 5234, percentage: 72, color: '#3B82F6' },
-      { id: 2, category: 'Plastic', items: 3456, percentage: 68, color: '#10B981' },
-      { id: 3, category: 'Paper', items: 7890, percentage: 85, color: '#F59E0B' },
-      { id: 4, category: 'Metal', items: 2134, percentage: 58, color: '#8B5CF6' }
-    ]
-  };
-
   const filteredBroadcasts = broadcasts.filter(b => broadcastView === 'all' || b.type === broadcastView);
-  const currentStats = statsData[statsView];
 
   const handleTabChange = (tabId) => {
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
   };
+
+  // Reward tier logic
+  const tiers = [
+    { name: 'Seedling', min: 0, max: 49 },
+    { name: 'Eco Helper', min: 50, max: 199 },
+    { name: 'Green Guardian', min: 200, max: 499 },
+    { name: 'Planet Protector', min: 500, max: 999 },
+    { name: 'Sustainability Sage', min: 1000, max: Infinity }
+  ];
+
+  const getTier = (points = 0) => {
+    const p = Number(points || 0);
+    return tiers.find(t => p >= t.min && p <= t.max) || tiers[0];
+  };
+
+  const points = user?.points || 0;
+  const currentTier = getTier(points);
+  const nextTier = tiers.find(t => t.min > currentTier.min) || null;
+  const progressToNext = nextTier ? Math.min(100, Math.round(((points - currentTier.min) / (nextTier.min - currentTier.min)) * 100)) : 100;
 
   return (
     <div className="dashboard">
@@ -80,7 +83,6 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user }) => {
         </section>
 
         <div className="content-grid">
-          {/* Broadcasts (left) */}
           <div className="broadcasts-section">
             <div className="section-header">
               <div className="section-label">
@@ -129,7 +131,6 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user }) => {
             </div>
           </div>
 
-          {/* Recycling Stats (right) */}
           <div className="recycling-stats">
             <div className="section-header">
               <div className="section-label">
@@ -138,37 +139,34 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user }) => {
                     <path d="M11 13H3L1 17H9L11 13ZM11 13L13 9H21M11 13H19L21 9M21 9L23 5M9 3V7M15 3V7" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
                 </div>
-                <h2 className="section-title">Recycling Statistics</h2>
-              </div>
-
-              <div className="view-toggles">
-                <button className={`toggle-btn ${statsView === 'month' ? 'toggle-btn-active' : ''}`} onClick={() => setStatsView('month')}>Month</button>
-                <button className={`toggle-btn ${statsView === 'year' ? 'toggle-btn-active' : ''}`} onClick={() => setStatsView('year')}>Year</button>
+                <h2 className="section-title">Rewards</h2>
               </div>
             </div>
 
-            <div className="stats-list">
-              {currentStats.map((stat) => (
-                <div key={stat.id} className="stat-item">
-                  <div className="stat-left">
-                    <div className="stat-icon" style={{ backgroundColor: stat.color }} />
-                    <div className="stat-info">
-                      <h3 className="stat-category">{stat.category}</h3>
-                      <p className="stat-items">{stat.items} items</p>
-                    </div>
-                  </div>
+            <div className="rewards-card">
+              <h3 className="stat-category">{currentTier.name}</h3>
+              <p className="stat-items">Points: {points}</p>
 
-                  <div className="stat-right">
-                    <div className="progress-bar">
-                      <div className="progress-fill" style={{ width: `${stat.percentage}%`, backgroundColor: stat.color }} />
-                    </div>
-                    <span className="stat-percentage">{stat.percentage}%</span>
+              <div className="progress-bar">
+                <div className="progress-fill" style={{ width: `${progressToNext}%`, backgroundColor: '#10B981' }} />
+              </div>
+
+              {nextTier ? (
+                <p className="stat-items">Progress to {nextTier.name}: {progressToNext}%</p>
+              ) : (
+                <p className="stat-items">You have reached the highest tier. Well done!</p>
+              )}
+
+              <div className="tier-list">
+                {tiers.map(t => (
+                  <div key={t.name} className={`tier-item ${t.name === currentTier.name ? 'tier-current' : ''}`}>
+                    <span className="tier-name">{t.name}</span>
+                    <span className="tier-range">{t.min}{t.max !== Infinity ? ` - ${t.max}` : '+'}</span>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
+
             </div>
-
-            <button className="detailed-analytics-btn">View Detailed Analytics</button>
           </div>
         </div>
       </main>

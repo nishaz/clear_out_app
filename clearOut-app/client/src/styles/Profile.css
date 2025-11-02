@@ -498,83 +498,127 @@
     padding-left: 4px;
     padding-right: 4px;
   }
-  
+
   .profile-sidebar {
     padding: 12px;
   }
-  
+
   .profile-avatar {
     width: 70px;
     height: 70px;
   }
-  
+
   .profile-initials {
     font-size: 18px;
     line-height: 24px;
   }
-  
+
   .profile-name {
     font-size: 16px;
     line-height: 22px;
   }
-  
+
   .profile-email {
     font-size: 13px;
   }
-  
+
   .edit-profile-btn {
     font-size: 13px;
     padding: 8px 16px;
   }
-  
+
   .account-stats {
     padding: 12px 10px;
   }
-  
+
   .stats-title {
     font-size: 13px;
   }
-  
+
   .stat-label,
   .stat-value {
     font-size: 11px;
   }
-  
+
   .history-container {
     padding: 12px 10px;
   }
-  
+
   .status-filters {
     padding: 0 5px;
     min-height: 16px;
   }
-  
+
   .filter-tab {
     padding: 4px 8px;
     font-size: 12px;
   }
-  
+
   .history-item {
     padding: 12px;
   }
-  
+
   .order-title {
     font-size: 14px;
     line-height: 20px;
   }
-  
+
   .order-seller,
   .order-date {
     font-size: 12px;
   }
-  
+
   .order-price {
     font-size: 15px;
     line-height: 22px;
   }
-  
+
   .status-badge {
     font-size: 10px;
     padding: 2px 6px;
   }
+}
+
+/* Edit Profile Modal */
+.edit-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+}
+
+.edit-modal {
+  width: 420px;
+  max-width: 92%;
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Reuse existing classes for inputs */
+.input-group .input-label { font-size: 13px; color: #374151; }
+.input-group .form-input { padding: 10px; border-radius: 6px; border: 1px solid #E2E8F0; }
+
+@media (max-width: 480px) {
+  .edit-modal { width: 96%; padding: 12px; }
 }

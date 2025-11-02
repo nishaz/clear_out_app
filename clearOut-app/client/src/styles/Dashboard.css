@@ -193,3 +193,75 @@
     padding-top: 120px; /* Account for wrapped navigation on very small screens */
   }
 }
+
+/* Rewards card styles */
+.rewards-card {
+  background: linear-gradient(180deg, #F8FFFB 0%, #FFFFFF 100%);
+  border: 1px solid #E6F4EA;
+  padding: 18px;
+  border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(16, 185, 129, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rewards-card .stat-category {
+  color: #064E3B;
+  font-weight: 700;
+  font-size: 18px;
+  margin: 0;
+}
+
+.rewards-card .stat-items {
+  color: #065F46;
+  font-size: 14px;
+  margin: 0;
+}
+
+.rewards-card .progress-bar {
+  height: 12px;
+  background: #ECFDF5;
+  border-radius: 999px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.rewards-card .progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #34D399, #10B981);
+  border-radius: 999px;
+  transition: width 400ms ease;
+}
+
+.tier-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.tier-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  border: 1px solid transparent;
+}
+
+.tier-item.tier-current {
+  background: linear-gradient(90deg, rgba(16,185,129,0.06), rgba(59,130,246,0.02));
+  border-color: rgba(16,185,129,0.18);
+}
+
+.tier-name { color: #065F46; font-weight: 600; }
+.tier-range { color: #94A3B8; font-size: 13px; }
+
+/* Make sure rewards card fits well in the right column */
+.recycling-stats .rewards-card { margin-bottom: 12px; }
+
+@media (max-width: 768px) {
+  .rewards-card { padding: 14px; }
+}

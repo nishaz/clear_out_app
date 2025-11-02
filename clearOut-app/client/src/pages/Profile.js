@@ -1,26 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Navigation from '../components/Navigation';
 import Button from '../components/Button';
+import Input from '../components/Input';
 import '../styles/Profile.css';
 import { authService } from '../services/authService';
+import { cartOrderService } from '../services/cartOrderService';
 
 const Profile = ({ onLogout, onNavigate, user }) => {  
-  const [activeTab, setActiveTab] = useState('Profile');
-  const [activeFilter, setActiveFilter] = useState('All');
-  const [profileUser, setProfileUser] = useState(user);  // Use the user from props
-  const [loading, setLoading] = useState(!user);  // Only load if user not provided
-
-  const handleTabChange = (tabId) => {
-    setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
-  };
+  const [profileUser, setProfileUser] = useState(user);
+  const [loading, setLoading] = useState(!user);
+  const [orders, setOrders] = useState([]);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [form, setForm] = useState({ name: '', address: '', email: '', currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    // Only fetch user data if not provided via props
     if (!user) {
       const fetchUserData = async () => {
         try {
           const token = localStorage.getItem('supabase_token');
-          console.log("Fetched token:", token);
           const currentUser = await authService.getCurrentUser(token);
           setProfileUser(currentUser.user);
         } catch (error) {
@@ -35,113 +33,150 @@ const Profile = ({ onLogout, onNavigate, user }) => {
       setProfileUser(user);
       setLoading(false);
     }
-  }, [user]);  // Add user as dependency
+  }, [user]);
 
-  const userData = profileUser ? {
+  useEffect(() => {
+    const fetchOrders = async () => {
+      try {
+        const token = localStorage.getItem('supabase_token');
+        if (!token) return;
+        const res = await cartOrderService.getOrders(token);
+        setOrders(res.orders || []);
+      } catch (err) {
+        console.error('Failed to fetch orders:', err);
+      }
+    };
+
+    if (profileUser) fetchOrders();
+  }, [profileUser]);
+
+  const handleOpenEdit = () => {
+    setForm({
+      name: profileUser.name || '',
+      address: profileUser.address || '',
+      email: profileUser.email || '',
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: ''
+    });
+    setShowEditModal(true);
+  };
+
+  const handleChange = (field) => (e) => setForm(prev => ({ ...prev, [field]: e.target.value }));
+
+  const handleSaveProfile = async () => {
+    try {
+      setSaving(true);
+      // validate confirm password
+      if (form.newPassword) {
+        if (form.newPassword.length < 6) {
+          alert('New password must be at least 6 characters');
+          setSaving(false);
+          return;
+        }
+        if (form.newPassword !== form.confirmPassword) {
+          alert('New password and confirm password do not match');
+          setSaving(false);
+          return;
+        }
+      }
+
+      const token = localStorage.getItem('supabase_token');
+      // Update profile (name/address/email)
+      const profilePayload = { name: form.name, address: form.address };
+      if (form.email && form.email !== profileUser.email) profilePayload.email = form.email;
+
+      const response = await fetch('http://localhost:5000/auth/update-profile', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(profilePayload)
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to update profile');
+      }
+
+      // If password change requested
+      if (form.newPassword) {
+        const pwdRes = await fetch('http://localhost:5000/auth/update-password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ newPassword: form.newPassword })
+        });
+
+        if (!pwdRes.ok) {
+          const err = await pwdRes.json().catch(() => ({}));
+          throw new Error(err.error || 'Failed to update password');
+        }
+      }
+
+      // Refresh user
+      const currentUser = await authService.getCurrentUser(token);
+      setProfileUser(currentUser.user);
+      setShowEditModal(false);
+      alert('Profile updated successfully');
+    } catch (error) {
+      console.error('Save profile error:', error);
+      alert(error.message || 'Failed to save profile');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="loading">Loading profile...</div>;
+  if (!profileUser) return <div className="error">Failed to load user data</div>;
+
+  const userData = {
     name: profileUser.name || 'No name',
     email: profileUser.email || 'No email',
     address: profileUser.address || 'No address provided',
     stats: {
-      itemsPurchased: profileUser.myOrders ? profileUser.myOrders.length : 0,
-      itemsListed: profileUser.myListings ? profileUser.myListings.length : 0,
+      itemsPurchased: orders.length || 0,
+      //itemsListed: profileUser.myListings ? profileUser.myListings.length : 0,
       eventsBroadcasted: profileUser.myBroadcasts ? profileUser.myBroadcasts.length : 0,
       memberSince: profileUser.created_at || 'Unknown'
     }
-  } : null;
-
-  // Sample order history data
-  const orderHistory = [
-    {
-      id: 1,
-      itemName: 'Beef Noodles',
-      seller: 'AsianHouse',
-      price: 9,
-      date: '2025-08-15',
-      status: 'Ongoing',
-      statusColor: '#F59E0B'
-    },
-    {
-      id: 2,
-      itemName: 'MacBook Pro 14-inch',
-      seller: 'TechDeals NYC',
-      price: 2199,
-      date: '2024-01-15',
-      status: 'Completed',
-      statusColor: '#10B981'
-    },
-    {
-      id: 3,
-      itemName: 'MacBook Pro 16-inch',
-      seller: 'TechDeals NYC',
-      price: 2899,
-      date: '2024-01-15',
-      status: 'Cancelled',
-      statusColor: '#EF4444'
-    }
-  ];
-
-  const filters = ['All', 'Ongoing', 'Completed', 'Cancelled'];
-
-  const filteredOrders = orderHistory.filter(order => {
-    if (activeFilter === 'All') return true;
-    return order.status === activeFilter;
-  });
-
-  const getStatusBadgeClass = (status) => {
-    switch (status) {
-      case 'Ongoing':
-        return 'status-ongoing';
-      case 'Completed':
-        return 'status-completed';
-      case 'Cancelled':
-        return 'status-cancelled';
-      default:
-        return '';
-    }
   };
-
-  // initialise states for page for data to be properly fetched before error
-  if (loading) {
-    return <div className="loading">Loading profile...</div>;
-  }
-  if (!profileUser) {
-    return <div className="error">Failed to load user data</div>;
-  }
 
   return (
     <div className="profile-page">
-      <Navigation 
-        activeTab={activeTab} 
-        onTabChange={handleTabChange} 
-        onLogout={onLogout} 
-        onNavigate={onNavigate} 
-        user={profileUser}  // Use profileUser here
+      <Navigation
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+        user={profileUser}
       />
 
       <main className="profile-content">
         <div className="profile-layout">
-          {/* Profile sidebar */}
           <div className="profile-sidebar">
             <div className="profile-info">
               <div className="profile-avatar">
+                <div className="profile-initials">{(userData.name || 'U').charAt(0).toUpperCase()}</div>
               </div>
               <h2 className="profile-name">{userData.name}</h2>
               <p className="profile-email">{userData.email}</p>
               <p className="profile-email">{userData.address}</p>
-              <Button variant="primary" className="edit-profile-btn">
+              <Button variant="primary" className="edit-profile-btn" onClick={handleOpenEdit}>
                 Edit Profile
               </Button>
-              
+
               <div className="account-stats">
                 <h3 className="stats-title">Account Stats</h3>
                 <div className="stat-item">
                   <span className="stat-label">Items Purchased</span>
                   <span className="stat-value">{userData.stats.itemsPurchased}</span>
                 </div>
-                <div className="stat-item">
+                {/* <div className="stat-item">
                   <span className="stat-label">Items Listed</span>
                   <span className="stat-value">{userData.stats.itemsListed}</span>
-                </div>
+                </div> */}
                 <div className="stat-item">
                   <span className="stat-label">Events Broadcasted</span>
                   <span className="stat-value">{userData.stats.eventsBroadcasted}</span>
@@ -154,7 +189,6 @@ const Profile = ({ onLogout, onNavigate, user }) => {
             </div>
           </div>
 
-          {/* Activity section */}
           <div className="activity-section">
             <div className="activity-header">
               <h1 className="activity-title">My Profile</h1>
@@ -164,47 +198,37 @@ const Profile = ({ onLogout, onNavigate, user }) => {
             <div className="history-container">
               <div className="history-content">
                 <div className="history-header">
-                  <h3 className="history-title">Purchase & Reservation History</h3>
-                  <p className="history-subtitle">Track your marketplace transactions and reservations</p>
+                  <h3 className="history-title">Purchase History</h3>
+                  <p className="history-subtitle">Your completed purchases</p>
                 </div>
 
-                {/* Status filter tabs */}
-                <div className="status-filters">
-                  {filters.map(filter => (
-                    <button
-                      key={filter}
-                      className={`filter-tab ${activeFilter === filter ? 'active' : ''}`}
-                      onClick={() => setActiveFilter(filter)}
-                    >
-                      {filter}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Order history list */}
                 <div className="order-history">
-                  {filteredOrders.length > 0 ? (
-                    filteredOrders.map(order => (
-                      <div key={order.id} className="history-item">
-                        <div className="order-details">
-                          <h4 className="order-title">{order.itemName}</h4>
-                          <p className="order-seller">by {order.seller}</p>
-                          <p className="order-price">${order.price.toLocaleString()}</p>
+                  {orders.length > 0 ? (
+                    orders.map(order => {
+                      const title = order.listings?.title || 'Order';
+                      const orderId = order.orderID || order.id || order.orderId;
+                      const date = order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown';
+                      const total = order.total_amount != null ? order.total_amount : order.totalAmount;
+                      const quantity = order.quantity || (order.items ? order.items.reduce((s,i)=>s+(i.quantity||0),0) : 0);
+
+                      return (
+                        <div key={orderId || JSON.stringify(order)} className="history-item">
+                          <div className="order-details">
+                            <h4 className="order-title">{title}</h4>
+                            <p className="order-seller">Order ID: {orderId}</p>
+                            <p className="order-price">${(total || 0).toLocaleString()}</p>
+                          </div>
+
+                          <div className="order-status">
+                            <p className="order-date">{date}</p>
+                            <p className="order-seller">Qty: {quantity}</p>
+                          </div>
                         </div>
-                        <div className="order-status">
-                          <p className="order-date">{order.date}</p>
-                          <span 
-                            className={`status-badge ${getStatusBadgeClass(order.status)}`}
-                            style={{ backgroundColor: order.statusColor }}
-                          >
-                            {order.status}
-                          </span>
-                        </div>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <div className="no-orders">
-                      <p>No orders found for the selected filter.</p>
+                      <p>No purchase history found.</p>
                     </div>
                   )}
                 </div>
@@ -213,6 +237,34 @@ const Profile = ({ onLogout, onNavigate, user }) => {
           </div>
         </div>
       </main>
+
+      {showEditModal && (
+        <div className="edit-modal-overlay">
+          <div className="edit-modal">
+            <h3 className="history-title">Edit Profile</h3>
+            <div className="form-row">
+              <Input label="Name" value={form.name} onChange={handleChange('name')} />
+            </div>
+            <div className="form-row">
+              <Input label="Address" value={form.address} onChange={handleChange('address')} />
+            </div>
+            <div className="form-row">
+              <Input label="Email (optional)" value={form.email} onChange={handleChange('email')} />
+            </div>
+            <div className="form-row">
+              <Input label="New Password (optional)" type="password" value={form.newPassword} onChange={handleChange('newPassword')} />
+            </div>
+            <div className="form-row">
+              <Input label="Confirm New Password" type="password" value={form.confirmPassword} onChange={handleChange('confirmPassword')} />
+            </div>
+
+            <div className="modal-actions">
+              <Button variant="secondary" onClick={() => setShowEditModal(false)}>Cancel</Button>
+              <Button variant="primary" onClick={handleSaveProfile} disabled={saving}>{saving ? 'Saving...' : 'Save'}</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

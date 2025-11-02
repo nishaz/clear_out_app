@@ -1,4 +1,3 @@
-require('dotenv').config();
 const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
 const router = express.Router();
@@ -9,9 +8,8 @@ const supabase = createClient(
   process.env.supabaseKey
 );
 
-// Export the supabase client so it can be used in other backend files
-module.exports.supabase = supabase;
-module.exports.router = router;
+// Export the router so server can mount auth routes
+module.exports = router;
 
 // Login route
 router.post('/login', async (req, res) => {
@@ -37,7 +35,7 @@ router.post('/login', async (req, res) => {
     // Get user from custom users table
     const { data: userData, error: userError } = await supabase
       .from('users')
-      .select('id, email, name, role, address, created_at')
+      .select('id, email, name, role, address, created_at, points')
       .eq('id', data.user.id);
 
     if (userError) {
@@ -96,9 +94,10 @@ router.post('/register', async (req, res) => {
         name: name,
         address: address,
         role: 'user', // added - set default role
-        created_at: new Date().toISOString()
+        created_at: new Date().toISOString(),
+        points: 0
       }])
-      .select('id, email, name, address, role, created_at'); // added role
+      .select('id, email, name, address, role, created_at, points'); // added role
 
     console.log('Custom table result:', { userData, userError });
 
@@ -166,6 +165,88 @@ router.get('/check-admin', async (req, res) => {
       role: userData.role 
     });
   } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update profile (name, address, optionally email)
+router.post('/update-profile', async (req, res) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    if (!token) return res.status(401).json({ error: 'No token' });
+
+    const { data: { user }, error } = await supabase.auth.getUser(token);
+    if (error || !user) return res.status(401).json({ error: 'Invalid token' });
+
+    const { name, address, email } = req.body;
+    const updates = {};
+    if (name !== undefined) updates.name = name;
+    if (address !== undefined) updates.address = address;
+
+    // Update custom users table
+    if (Object.keys(updates).length) {
+      const { data: updated, error: updateErr } = await supabase
+        .from('users')
+        .update(updates)
+        .eq('id', user.id)
+        .select()
+        .single();
+      if (updateErr) throw updateErr;
+    }
+
+    // If email provided, update auth user as well (requires admin privileges)
+    if (email) {
+      try {
+        // Using admin API to update email
+        const { data: authUpdate, error: authErr } = await supabase.auth.admin.updateUserById(user.id, { email });
+        if (authErr) console.warn('Auth email update warning:', authErr);
+
+        // Sync email in custom users table
+        const { error: syncErr } = await supabase
+          .from('users')
+          .update({ email })
+          .eq('id', user.id);
+        if (syncErr) console.warn('Could not sync email in users table:', syncErr);
+      } catch (e) {
+        console.warn('Email update error (ignored):', e);
+      }
+    }
+
+    const { data: userData } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', user.id)
+      .single();
+
+    res.json({ user: userData });
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update password
+router.post('/update-password', async (req, res) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    if (!token) return res.status(401).json({ error: 'No token' });
+
+    const { data: { user }, error } = await supabase.auth.getUser(token);
+    if (error || !user) return res.status(401).json({ error: 'Invalid token' });
+
+    const { newPassword } = req.body;
+    if (!newPassword) return res.status(400).json({ error: 'Missing newPassword' });
+
+    // Use admin API to force-reset user's password
+    const { data: authUpdate, error: authErr } = await supabase.auth.admin.updateUserById(user.id, { password: newPassword });
+    if (authErr) {
+      console.error('Password update error:', authErr);
+      return res.status(500).json({ error: authErr.message || 'Failed to update password' });
+    }
+
+    res.json({ success: true, message: 'Password updated' });
+  } catch (error) {
+    console.error('Update password error:', error);
     res.status(500).json({ error: error.message });
   }
 });

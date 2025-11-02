@@ -3,12 +3,7 @@ import Navigation from '../components/Navigation';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import { cartOrderService } from '../services/cartOrderService';
-import { Elements } from '@stripe/react-stripe-js';
-import { loadStripe } from '@stripe/stripe-js';
 import '../styles/Checkout.css';
-
-// Initialize Stripe with a mock publishable key for demonstration
-const stripePromise = loadStripe('pk_test_mock_key_for_demonstration');
 
 const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
   const [activeTab, setActiveTab] = useState('Food Rescue');
@@ -28,7 +23,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
   const [processing, setProcessing] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
 
-  // Load cart items on component mount
+  // Load cart items
   useEffect(() => {
     loadCartItems();
   }, []);
@@ -83,55 +78,45 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
       setError(null);
       
       const token = localStorage.getItem('supabase_token');
-      console.log('Token exists:', !!token); // Debug log
+      console.log('Token exists:', !!token);
       if (!token) {
         setError('Please login to complete order');
         return;
       }
 
-      // Validate card details
       if (!formData.cardNumber || !formData.cardExpiry || !formData.cardCVC || !formData.cardName) {
         setError('Please fill in all card details');
         return;
       }
 
-      console.log('Attempting Stripe payment...'); // Debug log
-      // Create PaymentIntent via Stripe checkout (mock)
+      console.log('Attempting mock payment...');
       let paymentResult;
       try {
-        paymentResult = await cartOrderService.processStripePayment(token, {
-          amount: Math.round(total * 100), // Convert to cents
+        paymentResult = await cartOrderService.processMockPayment(token, {
+          amount: Math.round(total * 100),
           currency: 'sgd',
-          cardNumber: formData.cardNumber,
-          cardExpiry: formData.cardExpiry,
-          cardCVC: formData.cardCVC,
-          cardName: formData.cardName,
-          cardZip: formData.cardZip
         });
-        console.log('Stripe payment result:', paymentResult); // Debug log
-      } catch (stripeError) {
-        console.error('Stripe payment failed:', stripeError);
-        // Continue with checkout even if Stripe payment fails (for testing)
-        paymentResult = { success: true }; // Mock success for testing
+        console.log('Mock payment result:', paymentResult);
+      } catch (paymentError) {
+        console.error('Mock payment failed:', paymentError);
+        paymentResult = { success: true };
       }
 
-      console.log('Attempting checkout...'); // Debug log
-      // Create orders from cart
+      console.log('Attempting checkout...');
       const orderResult = await cartOrderService.checkout(token);
-      console.log('Checkout result:', orderResult); // Debug log
+      console.log('Checkout result:', orderResult);
       
       if (paymentResult.success && orderResult.orders) {
         setPaymentSuccess(true);
-        // Redirect to dashboard after 3 seconds
         setTimeout(() => {
           onNavigate('dashboard');
         }, 3000);
       } else {
-        throw new Error('Payment processing failed');
+        throw new Error('Order processing failed');
       }
     } catch (err) {
       console.error('Error completing order:', err);
-      setError(err.message || 'Failed to process payment. Please try again.');
+      setError(err.message || 'Failed to process order. Please try again.');
     } finally {
       setProcessing(false);
     }
@@ -152,11 +137,10 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
   };
 
   return (
-    <Elements stripe={stripePromise}>
-      <div className="checkout-page">
-        <Navigation activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} onNavigate={onNavigate} />
+    <div className="checkout-page">
+      <Navigation activeTab={activeTab} onTabChange={handleTabChange} onLogout={onLogout} onNavigate={onNavigate} />
 
-        <main className="checkout-content">
+      <main className="checkout-content">
         <div className="checkout-header">
           <button className="back-to-cart" onClick={handleBackToCart}>
             ← Back to Cart
@@ -193,21 +177,17 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                 </div>
               </section>
 
-              {/* Payment Method - Stripe */}
+              {/* Payment Method */}
               <section className="form-section">
                 <h2 className="section-title">Payment Method</h2>
                 
                 <div className="payment-options">
-                  <div className="stripe-brand">
-                    <svg width="40" height="24" viewBox="0 0 40 24">
-                      <rect width="40" height="24" rx="4" fill="#635BFF"/>
-                      <path d="M14.5 16.5h-2.3l1.3-8.5h2.3l-1.3 8.5zm4.8 0h-2.2l1.4-8.5h2.2l-1.4 8.5zm4.8 0h-2.2l1.4-8.5h2.2l-1.4 8.5z" fill="white"/>
-                    </svg>
-                    <span className="payment-label">Card payment powered by Stripe</span>
+                  <div className="payment-brand">
+                    <span className="payment-label">Demo Payment System</span>
                   </div>
                 </div>
 
-                <div className="stripe-card-form">
+                <div className="card-form">
                   <Input
                     label="Card Number"
                     type="text"
@@ -245,13 +225,6 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                       onChange={(e) => setFormData(prev => ({ ...prev, cardCVC: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
                       required
                       maxLength={3}
-                    />
-                    <Input
-                      label="ZIP Code"
-                      type="text"
-                      placeholder="123456"
-                      value={formData.cardZip}
-                      onChange={(e) => setFormData(prev => ({ ...prev, cardZip: e.target.value }))}
                     />
                   </div>
                 </div>
@@ -325,14 +298,12 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                   {processing ? 'Processing Payment...' : paymentSuccess ? 'Payment Successful!' : 'Complete Order'}
                 </Button>
 
-                {/* Show error message */}
                 {error && (
                   <div className="error-message">
                     {error}
                   </div>
                 )}
 
-                {/* Show success message */}
                 {paymentSuccess && (
                   <div className="success-message">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
@@ -351,9 +322,8 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
             </div>
           </div>
         </form>
-        </main>
-      </div>
-    </Elements>
+      </main>
+    </div>
   );
 };
 

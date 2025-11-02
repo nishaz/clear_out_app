@@ -7,7 +7,6 @@ import '../styles/ListingDetails.css';
 
 const ListingDetails = ({ onLogout, onNavigate, listing, user }) => {  
   const [activeTab, setActiveTab] = useState('Marketplace');
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [listingData, setListingData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
