@@ -265,6 +265,46 @@ router.post('/checkout', authenticateUser, async (req, res) => {
         totalAmount,
         items: items.map(i => ({ listingID: i.listingID, price: i.listings.price, quantity: i.quantity })),
       });
+
+      // Create notifications for seller and buyer about the sale
+      try {
+        const listingId = items[0].listings.listingID;
+        const buyerId = userId;
+        // Get buyer name for message
+        const { data: buyerUser } = await supabase.from('users').select('id, name').eq('id', buyerId).single();
+        const buyerName = (buyerUser && buyerUser.name) ? buyerUser.name : 'A buyer';
+
+        // Normalize notification type to match DB constraint
+        const normalizeType = (t) => {
+          const allowed = ['info', 'warning', 'error', 'notice'];
+          return allowed.includes(t) ? t : 'info';
+        };
+
+        const sellerNotif = {
+          userID: sellerId,
+          listingID: listingId,
+          title: 'Item sold',
+          message: `${buyerName} purchased your item (Order ${order.orderID || order.id})`,
+          type: normalizeType('success'),
+          read: false,
+          created_at: new Date().toISOString()
+        };
+
+        const buyerNotif = {
+          userID: buyerId,
+          listingID: listingId,
+          title: 'Purchase successful',
+          message: `You purchased an item (Order ${order.orderID || order.id})`,
+          type: normalizeType('success'),
+          read: false,
+          created_at: new Date().toISOString()
+        };
+
+        const { data: notifData, error: notifErr } = await supabase.from('notifications').insert([sellerNotif, buyerNotif]);
+        if (notifErr) console.warn('Could not create notifications:', notifErr);
+      } catch (e) {
+        console.warn('Error creating notifications for order:', e);
+      }
     }
 
     try {

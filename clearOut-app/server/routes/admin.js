@@ -129,6 +129,23 @@ module.exports = (supabase) => {
 
       if (error) throw error;
 
+      // notify listing owner about flag confirmation
+      try {
+        const { data: listingData } = await supabase.from('listings').select('id, ownerID, title').eq('id', listingId).single();
+        if (listingData && listingData.ownerID) {
+          const notif = {
+            userID: listingData.ownerID,
+            listing_id: listingId,
+            title: 'Listing flagged',
+            message: `Your listing "${listingData.title || ''}" has been flagged by the community and confirmed by an admin.`,
+            type: 'warning',
+            read: false,
+            created_at: new Date().toISOString()
+          };
+          await supabase.from('notifications').insert([notif]);
+        }
+      } catch (e) { console.warn('Could not create flag notification:', e); }
+
       res.json({ success: true, message: 'Flag confirmed successfully' });
     } catch (error) {
       console.error('Error confirming flag:', error);
@@ -146,12 +163,36 @@ module.exports = (supabase) => {
 
       const { listingId } = req.body;
 
+      // fetch listing first to get owner
+      const { data: listingData, error: listingFetchErr } = await supabase
+        .from('listings')
+        .select('id, ownerID, title')
+        .eq('id', listingId)
+        .single();
+      if (listingFetchErr) console.warn('Could not fetch listing before delete:', listingFetchErr);
+
       const { error } = await supabase
         .from('listings')
         .delete()
         .eq('id', listingId);
 
       if (error) throw error;
+
+      // notify owner about deletion
+      try {
+        if (listingData && listingData.ownerID) {
+          const notif = {
+            userID: listingData.ownerID,
+            listing_id: listingId,
+            title: 'Listing removed',
+            message: `Your listing "${listingData.title || ''}" was removed by an admin.`,
+            type: 'warning',
+            read: false,
+            created_at: new Date().toISOString()
+          };
+          await supabase.from('notifications').insert([notif]);
+        }
+      } catch (e) { console.warn('Could not create removal notification:', e); }
 
       res.json({ success: true, message: 'Listing removed successfully' });
     } catch (error) {
@@ -239,6 +280,20 @@ module.exports = (supabase) => {
         .update({ status: 'suspended' })
         .eq('id', userId);
 
+      // send notification to user
+      try {
+        const notif = {
+          userID: userId,
+          listing_id: null,
+          title: 'Account suspended',
+          message: `Your account has been suspended for ${days} days. Reason: ${reason || 'No reason provided'}`,
+          type: 'warning',
+          read: false,
+          created_at: new Date().toISOString()
+        };
+        await supabase.from('notifications').insert([notif]);
+      } catch (e) { console.warn('Could not create suspension notification:', e); }
+
       res.json({ success: true, message: `User suspended for ${days} days` });
     } catch (error) {
       console.error('Error suspending user:', error);
@@ -305,6 +360,20 @@ module.exports = (supabase) => {
         .update({ status: 'banned' })
         .eq('id', userId);
 
+      // notify user
+      try {
+        const notif = {
+          userID: userId,
+          listing_id: null,
+          title: 'Account banned',
+          message: `Your account has been permanently banned. Reason: ${reason || 'No reason provided'}`,
+          type: 'warning',
+          read: false,
+          created_at: new Date().toISOString()
+        };
+        await supabase.from('notifications').insert([notif]);
+      } catch (e) { console.warn('Could not create ban notification:', e); }
+
       res.json({ success: true, message: 'User banned permanently' });
     } catch (error) {
       console.error('Error banning user:', error);
@@ -322,15 +391,19 @@ module.exports = (supabase) => {
 
       const { userId, listingId, message, type } = req.body;
 
+      const payload = {
+        userID: userId,
+        listing_id: listingId || null,
+        title: (type === 'warning') ? 'Admin Notice' : 'Notice',
+        message: message || '',
+        type: type || 'info',
+        read: false,
+        created_at: new Date().toISOString()
+      };
+
       const { data, error } = await supabase
         .from('notifications')
-        .insert({
-          user_id: userId,
-          listing_id: listingId,
-          message: message,
-          type: type,
-          created_at: new Date().toISOString()
-        });
+        .insert([payload]);
 
       if (error) throw error;
 

@@ -258,3 +258,9 @@
 .nav-link:hover {
   background: #F8FAFC;
 }
+
+/* Actions to the right of nav (bell, logout) */
+.nav-actions { display:flex; align-items:center; gap:12px; }
+
+.bell-button { background: transparent; border: none; cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+.bell-button:hover { background: #F8FAFC; }

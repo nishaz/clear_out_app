@@ -1,0 +1,17 @@
+.notification-bell { position: relative; display: inline-block; }
+.bell-button { position: relative; background: transparent; border: none; cursor: pointer; padding: 10px; border-radius: 10px; }
+.bell-button svg { width: 22px; height: 22px; }
+.bell-badge { position: absolute; top: 4px; right: 6px; background: #ef4444; color: #fff; font-size: 12px; padding: 3px 7px; border-radius: 999px; font-weight:600; }
+
+.notif-popover { position: absolute; right: 0; top: 48px; width: 380px; max-height: 520px; background: #fff; border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,0.16); overflow: hidden; z-index: 80; display: flex; flex-direction: column; }
+.notif-header { display:flex; justify-content:space-between; align-items:center; padding: 12px 14px; border-bottom:1px solid #F1F5F9; }
+.mark-all { background: transparent; border: none; color:#2563EB; cursor:pointer; }
+.notif-list { overflow: auto; padding: 10px; display:flex; flex-direction:column; gap:10px; }
+.notif-item { padding: 12px; border-radius: 10px; background: #fff; border:1px solid transparent; cursor:pointer; }
+.notif-item.unread { background: linear-gradient(90deg,#ECFEF5,#FFFFFF); border-color: rgba(16,185,129,0.12); }
+.notif-title { font-weight:700; color:#0f172a; font-size:15px; }
+.notif-title.success { color: #065F46; }
+.notif-title.warning { color: #B91C1C; }
+.notif-message { color:#475569; font-size:14px; margin-top:6px; }
+.notif-date { color:#94a3b8; font-size:12px; text-align:right; margin-top:8px; }
+.notif-empty { padding: 20px; color: #64748B; text-align:center; }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './Navigation.css';
+import NotificationBell from './NotificationBell';
 
 const Navigation = ({ activeTab = 'Home', onTabChange, onLogout, onNavigate, user }) => {
   const [currentUser, setCurrentUser] = useState(user);
@@ -75,9 +76,12 @@ const Navigation = ({ activeTab = 'Home', onTabChange, onLogout, onNavigate, use
           ))}
         </nav>
 
-        <button className="logout-button" onClick={handleLogoutClick}>
-          Logout
-        </button>
+        <div className="nav-actions">
+          <NotificationBell user={currentUser} />
+          <button className="logout-button" onClick={handleLogoutClick}>
+            Logout
+          </button>
+        </div>
       </div>
     </header>
   );

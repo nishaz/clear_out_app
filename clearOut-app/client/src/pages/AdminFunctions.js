@@ -4,6 +4,7 @@ import Button from '../components/Button';
 import Dropdown from '../components/Dropdown';
 import Input from '../components/Input';
 import { supabase } from '../services/supabaseClient';
+import { api } from '../utils/api';
 import '../styles/AdminFunctions.css';
 import '../components/AdminComponents/AdminComponents.css';
 
@@ -198,17 +199,15 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   const sendNotification = async () => {
     if (!modalListing) return;
     try {
-      const { error } = await supabase
-        .from('notifications')
-        .insert({
-          user_id: modalListing.listing.owner_id,
-          listing_id: modalListing.listing.listing_id,
-          message: notifyMessage,
-          type: notifyType,
-          created_at: new Date().toISOString()
-        });
+      const payload = {
+        userID: modalListing.listing.owner_id,
+        listingID: modalListing.listing.listing_id,
+        title: 'Admin Notice',
+        message: notifyMessage,
+        type: notifyType,
+      };
 
-      if (error) throw error;
+      await api.post('/notifications/create', payload);
 
       alert('Notification sent successfully');
       setNotifyMessage('');
@@ -452,8 +451,8 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
                         <div className="listing-actions">
                           <div className="flag-actions">
-                            <Button variant="success" size="small" onClick={() => { setModalListing({ listing, type: 'confirm' }); setNotifyType('warning'); setNotifyMessage(`Your post "${listing.title}" has been reported for: ${listing.latest_reason}`); }}>Confirm Flag</Button>
-                            <Button variant="danger" size="small" onClick={() => setModalListing({ listing, type: 'remove' })}>Remove Post</Button>
+                            <Button variant="success" size="small" onClick={() => { setModalListing({ listing, type: 'confirm' }); setNotifyType('warning'); setNotifyMessage(`Your post "${listing.title}" has been flagged down for: ${listing.latest_reason}`); }}>Confirm Flag</Button>
+                            <Button variant="danger" size="small" onClick={() => {setModalListing({ listing, type: 'remove' }); setNotifyType('warning'); setNotifyMessage(`Your post "${listing.title}" has been removed`); }}>Remove Post</Button>
                           </div>
 
                           <Button variant="secondary" size="small" onClick={() => unflagListing(listing.listing_id)}>Dismiss Reports</Button>

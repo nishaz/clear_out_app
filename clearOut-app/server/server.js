@@ -49,14 +49,16 @@ const supabase = createClient(
 const authRoutes = require('./routes/auth');
 const marketplaceRoutes = require('./routes/marketplace');
 const cartOrderRoutes = require('./routes/cartOrder');
-const adminRoutes = require('./routes/admin');
 const mapRoutes = require('./routes/mapRoutes');
+const adminRoutes = require('./routes/admin');
+const notificationsRoutes = require('./routes/notifications');
 
 app.use('/auth', authRoutes);
 app.use('/marketplace', marketplaceRoutes);
 app.use('/cartOrder', cartOrderRoutes);
+app.use('/notifications', notificationsRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/map', mapRoutes);
-app.use('/api/admin', adminRoutes); 
 
 // Server listen
 const port = process.env.PORT || 5000;

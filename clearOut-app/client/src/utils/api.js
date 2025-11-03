@@ -6,7 +6,7 @@ class ApiClient {
   }
 
   async request(endpoint, options = {}) {
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem('token') || localStorage.getItem('supabase_token');
     const url = `${this.baseURL}${endpoint}`;
     
     const config = {
