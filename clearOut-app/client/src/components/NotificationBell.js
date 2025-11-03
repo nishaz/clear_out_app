@@ -83,7 +83,7 @@ const NotificationBell = ({ user }) => {
             ) : (
               notifications.map(n => (
                 <div key={n.id} className={`notif-item ${n.read ? 'read' : 'unread'}`} onClick={() => markRead(n.id)}>
-                  <div className={`notif-title ${n.type === 'warning' ? 'warning' : (n.type === 'notice' ? 'notice' : '')}`}>{n.title}</div>
+                  <div className={`notif-title ${n.type === 'warning' ? 'warning' : (n.type === 'info' ? 'info' : '')}`}>{n.title}</div>
                   <div className="notif-message">{n.message}</div>
                   <div className="notif-date">{new Date(n.created_at).toLocaleString()}</div>
                 </div>

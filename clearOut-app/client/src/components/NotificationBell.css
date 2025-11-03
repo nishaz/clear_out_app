@@ -10,7 +10,7 @@
 .notif-item { padding: 12px; border-radius: 10px; background: #fff; border:1px solid transparent; cursor:pointer; }
 .notif-item.unread { background: linear-gradient(90deg,#ECFEF5,#FFFFFF); border-color: rgba(16,185,129,0.12); }
 .notif-title { font-weight:700; color:#0f172a; font-size:15px; }
-.notif-title.success { color: #065F46; }
+.notif-title.info { color: #097254; }
 .notif-title.warning { color: #B91C1C; }
 .notif-message { color:#475569; font-size:14px; margin-top:6px; }
 .notif-date { color:#94a3b8; font-size:12px; text-align:right; margin-top:8px; }

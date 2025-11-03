@@ -11,6 +11,8 @@ const supabase = createClient(
 // Export the router so server can mount auth routes
 module.exports = router;
 
+const notificationsRoute = require('./notifications');
+
 // Login route
 router.post('/login', async (req, res) => {
   try {
@@ -30,7 +32,24 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: error.message });
     }
 
+
     console.log('Auth successful, user ID:', data.user.id);
+    // Trigger old-listings notification job on login (non-blocking)
+  try {
+    console.log('🔔 Triggering notifyOldListings (login)');
+
+    // Call the notifications route implementation directly (server-side)
+    if (notificationsRoute && typeof notificationsRoute.notifyOldListings === 'function') {
+      notificationsRoute.notifyOldListings(supabase).then(result => {
+        console.log('notifyOldListings (triggered on login) result:', result);
+      }).catch(err => console.error('notifyOldListings error (login trigger):', err));
+    } else {
+      console.warn('notifyOldListings not available on notifications route');
+    }
+
+  } catch (e) {
+    console.warn('Could not trigger notifyOldListings on login:', e);
+  }
 
     // Get user from custom users table
     const { data: userData, error: userError } = await supabase

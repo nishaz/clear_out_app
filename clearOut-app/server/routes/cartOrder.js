@@ -276,7 +276,7 @@ router.post('/checkout', authenticateUser, async (req, res) => {
 
         // Normalize notification type to match DB constraint
         const normalizeType = (t) => {
-          const allowed = ['info', 'warning', 'error', 'notice'];
+          const allowed = ['info', 'warning', 'error'];
           return allowed.includes(t) ? t : 'info';
         };
 
