@@ -9,7 +9,7 @@ import Checkout from './pages/Checkout';
 import CreateListing from './pages/CreateListing';
 import CreateBroadcast from './pages/CreateBroadcast';
 import Map from './pages/Map';
-import AdminFunctions from './pages/AdminFunctions'; // ADDED THIS IMPORT
+import AdminFunctions from './pages/AdminFunctions';
 import ProtectedRoute from './components/protectedRoute';
 import { authService } from './services/authService';
 import './App.css';
@@ -24,6 +24,7 @@ function App() {
   const [showCreateBroadcast, setShowCreateBroadcast] = useState(false);
   const [loading, setLoading] = useState(true); 
   const [editingListing, setEditingListing] = useState(null);
+  const [editingBroadcast, setEditingBroadcast] = useState(null); 
 
   // Check if user is already logged in on app start
   useEffect(() => {
@@ -68,6 +69,8 @@ function App() {
     setCheckoutData(null);
     setShowCreateListing(false);
     setShowCreateBroadcast(false);
+    setEditingListing(null);
+    setEditingBroadcast(null); 
   };
 
   const handleNavigation = (page, data = null) => {
@@ -82,11 +85,18 @@ function App() {
   // Handle pop ups
   const handleShowCreateListing = (listing = null) => {
     console.log('handleShowCreateListing called with:', listing);
-    setEditingListing(listing); // This will be null for create, or a listing for edit
+    setEditingListing(listing);
     setShowCreateListing(true);
   };
 
   const handleShowCreateBroadcast = () => {
+    setEditingBroadcast(null); 
+    setShowCreateBroadcast(true);
+  };
+
+  const handleEditBroadcast = (broadcast) => {
+    console.log('Editing broadcast:', broadcast);
+    setEditingBroadcast(broadcast);
     setShowCreateBroadcast(true);
   };
 
@@ -98,16 +108,19 @@ function App() {
 
   const handleCloseCreateBroadcast = () => {
     setShowCreateBroadcast(false);
+    setEditingBroadcast(null); 
   };
 
   const handleCreateListing = (listingData) => {
     console.log('New listing created:', listingData);
     setShowCreateListing(false);
+    setEditingListing(null);
   };
 
   const handleCreateBroadcast = (broadcastData) => {
-    console.log('New broadcast created:', broadcastData);
+    console.log('Broadcast created/updated:', broadcastData);
     setShowCreateBroadcast(false);
+    setEditingBroadcast(null); 
   };
 
   // ADD ADMIN PAGE TO ROUTING
@@ -152,7 +165,7 @@ function App() {
             onNavigate={handleNavigation} user={user} 
           />
         ); 
-      case 'admin': // ADD THIS CASE
+      case 'admin':
         return (
           <AdminFunctions 
             onLogout={handleLogout} 
@@ -167,6 +180,7 @@ function App() {
             onLogout={handleLogout}
             onNavigate={handleNavigation}
             onShowCreateBroadcast={handleShowCreateBroadcast}
+            onEditBroadcast={handleEditBroadcast} 
             user={user} 
           />
         );
@@ -197,6 +211,7 @@ function App() {
             <CreateBroadcast
               onClose={handleCloseCreateBroadcast}
               onSubmit={handleCreateBroadcast}
+              editingBroadcast={editingBroadcast} 
             />
           )}
         </>
