@@ -64,14 +64,16 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user }) => {
   const nextTier = tiers.find(t => t.min > currentTier.min) || null;
   const progressToNext = nextTier ? Math.min(100, Math.round(((points - currentTier.min) / (nextTier.min - currentTier.min)) * 100)) : 100;
 
+  const isAdmin = user?.role === 'admin';
+
   return (
     <div className="dashboard">
-      <Navigation 
-        activeTab={activeTab} 
-        onTabChange={handleTabChange} 
-        onNavigate={onNavigate} 
-        onLogout={onLogout} 
-        user={user}  
+      <Navigation
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+        user={user}
       />
 
       <main className="dashboard-content">
@@ -82,7 +84,7 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user }) => {
           </div>
         </section>
 
-        <div className="content-grid">
+        <div className={`content-grid ${isAdmin ? 'single-column' : ''}`}>
           <div className="broadcasts-section">
             <div className="section-header">
               <div className="section-label">
@@ -131,43 +133,45 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user }) => {
             </div>
           </div>
 
-          <div className="recycling-stats">
-            <div className="section-header">
-              <div className="section-label">
-                <div className="section-icon stats-icon">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M11 13H3L1 17H9L11 13ZM11 13L13 9H21M11 13H19L21 9M21 9L23 5M9 3V7M15 3V7" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                </div>
-                <h2 className="section-title">Rewards</h2>
-              </div>
-            </div>
-
-            <div className="rewards-card">
-              <h3 className="stat-category">{currentTier.name}</h3>
-              <p className="stat-items">Points: {points}</p>
-
-              <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${progressToNext}%`, backgroundColor: '#10B981' }} />
-              </div>
-
-              {nextTier ? (
-                <p className="stat-items">Progress to {nextTier.name}: {progressToNext}%</p>
-              ) : (
-                <p className="stat-items">You have reached the highest tier. Well done!</p>
-              )}
-
-              <div className="tier-list">
-                {tiers.map(t => (
-                  <div key={t.name} className={`tier-item ${t.name === currentTier.name ? 'tier-current' : ''}`}>
-                    <span className="tier-name">{t.name}</span>
-                    <span className="tier-range">{t.min}{t.max !== Infinity ? ` - ${t.max}` : '+'}</span>
+          {!isAdmin && (
+            <div className="recycling-stats">
+              <div className="section-header">
+                <div className="section-label">
+                  <div className="section-icon stats-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M11 13H3L1 17H9L11 13ZM11 13L13 9H21M11 13H19L21 9M21 9L23 5M9 3V7M15 3V7" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
                   </div>
-                ))}
+                  <h2 className="section-title">Rank</h2>
+                </div>
               </div>
 
+              <div className="rewards-card">
+                <h3 className="stat-category">{currentTier.name}</h3>
+                <p className="stat-items">Rank: {currentTier.name}</p>
+
+                <div className="progress-bar">
+                  <div className="progress-fill" style={{ width: `${progressToNext}%`, backgroundColor: '#10B981' }} />
+                </div>
+
+                {nextTier ? (
+                  <p className="stat-items">Progress to {nextTier.name}: {progressToNext}%</p>
+                ) : (
+                  <p className="stat-items">You have reached the highest tier. Well done!</p>
+                )}
+
+                <div className="tier-list">
+                  {tiers.map(t => (
+                    <div key={t.name} className={`tier-item ${t.name === currentTier.name ? 'tier-current' : ''}`}>
+                      <span className="tier-name">{t.name}</span>
+                      <span className="tier-range">{t.min}{t.max !== Infinity ? ` - ${t.max}` : '+'}</span>
+                    </div>
+                  ))}
+                </div>
+
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </main>
     </div>

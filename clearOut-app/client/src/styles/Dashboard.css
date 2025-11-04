@@ -57,6 +57,16 @@
   align-items: start;
 }
 
+/* When rewards/side column is hidden, make broadcasts full width */
+.content-grid.single-column {
+  grid-template-columns: 1fr;
+}
+
+/* Ensure broadcasts-section stretches when single-column */
+.content-grid.single-column > .broadcasts-section {
+  width: 100%;
+}
+
 /* Constrain column width using child max-widths so they don't stretch too wide */
 .content-grid > .broadcasts-section {
   justify-self: center;

@@ -60,11 +60,7 @@ const NotificationBell = ({ user }) => {
   return (
     <div className="notification-bell" ref={ref}>
       <button className="bell-button" onClick={toggleOpen} aria-label="Notifications">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M15 17H9" stroke="#111827" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M12 22C13.1046 22 14 21.1046 14 20H10C10 21.1046 10.8954 22 12 22Z" stroke="#111827" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M18 8C18 5.23858 15.7614 3 13 3C10.2386 3 8 5.23858 8 8V11C8 12.0609 7.57858 13.0783 6.82843 13.8284L6 14.6569V16H18V14.6569L17.1716 13.8284C16.4214 13.0783 16 12.0609 16 11V8Z" stroke="#111827" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
+        <img src="/notification-svgrepo-com.svg" alt="Notifications" className="bell-icon" />
         {unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}
       </button>
 

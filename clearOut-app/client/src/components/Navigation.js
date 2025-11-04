@@ -60,7 +60,9 @@ const Navigation = ({ activeTab = 'Home', onTabChange, onLogout, onNavigate, use
     <header className="navigation-header">
       <div className="nav-container">
         <div className="nav-brand">
-          <div className="brand-icon"></div>
+          <div className="brand-icon">
+            <img src="/clearOutLogo.png" alt="ClearOut logo" className="brand-logo" />
+          </div>
           <h1 className="brand-title">ClearOut</h1>
         </div>
 
