@@ -52,6 +52,7 @@ const cartOrderRoutes = require('./routes/cartOrder');
 const mapRoutes = require('./routes/mapRoutes');
 const adminRoutes = require('./routes/admin');
 const notificationsRoutes = require('./routes/notifications');
+const broadcastRoutes = require('./routes/broadcasts');
 
 app.use('/auth', authRoutes);
 app.use('/marketplace', marketplaceRoutes);
@@ -59,6 +60,7 @@ app.use('/cartOrder', cartOrderRoutes);
 app.use('/notifications', notificationsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/map', mapRoutes);
+app.use('/broadcasts', broadcastRoutes);
 
 // Server listen
 const port = process.env.PORT || 5000;

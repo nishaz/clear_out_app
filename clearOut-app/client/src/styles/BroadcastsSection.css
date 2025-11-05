@@ -96,7 +96,7 @@
   display: flex;
   padding: 17px;
   flex-direction: column;
-  gap: 9px;
+  gap: 12px;
   border-radius: 8px;
   border: 1px solid #E2E8F0;
   background: #fff;
@@ -106,6 +106,13 @@
 .broadcast-item:hover {
   border-color: #3B82F6;
   box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.05);
+}
+
+.broadcast-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .broadcast-title {
@@ -168,6 +175,90 @@
   font-weight: 400;
   line-height: 18px;
   max-width: 270px;
+}
+
+.broadcast-status {
+  margin-top: 4px;
+}
+
+.status-badge {
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-family: 'Inter', -apple-system, 'Roboto', 'Helvetica', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.status-active {
+  background: #0eb17c;
+}
+
+.status-expired {
+  background: #FEE2E2;
+  color: #991B1B;
+}
+
+/* Edit/Delete buttons moved below all details */
+.broadcast-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.action-btn {
+  display: flex;
+  height: 28px;
+  padding: 4px 12px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 6px;
+  border: none;
+  font-family: 'Inter', -apple-system, 'Roboto', 'Helvetica', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.edit-btn {
+  background: #3B82F6;
+  color: #fff;
+}
+
+.edit-btn:hover {
+  background: #2563EB;
+}
+
+.delete-btn {
+  background: #EF4444;
+  color: #fff;
+}
+
+.delete-btn:hover {
+  background: #DC2626;
+}
+
+.loading-message,
+.error-message,
+.no-broadcasts {
+  text-align: center;
+  padding: 40px 20px;
+  color: #64748B;
+  font-family: 'Inter', -apple-system, 'Roboto', 'Helvetica', sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+.error-message {
+  color: #EF4444;
 }
 
 /* Responsive Design */
@@ -245,7 +336,7 @@
   
   .broadcast-item {
     padding: 12px;
-    gap: 8px;
+    gap: 10px;
   }
   
   .broadcast-title {
@@ -255,6 +346,15 @@
   .broadcast-description {
     font-size: 13px;
     line-height: 19px;
+  }
+  
+  .broadcast-actions {
+    flex-direction: column;
+    gap: 6px;
+  }
+  
+  .action-btn {
+    width: 100%;
   }
 }
 
@@ -297,5 +397,11 @@
   .location-text {
     font-size: 11px;
     line-height: 16px;
+  }
+  
+  .action-btn {
+    font-size: 11px;
+    padding: 3px 8px;
+    height: 26px;
   }
 }

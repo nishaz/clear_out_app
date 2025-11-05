@@ -1,3 +1,18 @@
+/* CreateBroadcast.css */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
 .create-broadcast-modal {
   display: flex;
   width: 100%;
@@ -22,6 +37,27 @@
   gap: 28px;
   padding: 17px 43px;
   box-sizing: border-box;
+}
+
+.form-header {
+  width: 100%;
+  text-align: center;
+}
+
+.form-title {
+  color: #000;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  margin: 0;
+}
+
+.form-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
 }
 
 .date-time-section {
@@ -49,6 +85,19 @@
 
 .required {
   color: #EF4444;
+}
+
+.address-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.location-btn {
+  font-size: 12px;
+  padding: 6px 12px;
+  height: auto;
 }
 
 .date-inputs,
@@ -108,6 +157,36 @@
   box-shadow: 0 0 0 3px rgba(67, 24, 209, 0.1);
 }
 
+.error-message {
+  color: #dc3545;
+  font-size: 14px;
+  margin-top: 5px;
+  padding: 8px 12px;
+  background-color: #f8d7da;
+  border: 1px solid #f5c6cb;
+  border-radius: 6px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.info-message {
+  color: #666;
+  font-size: 14px;
+  margin-top: 5px;
+  padding: 8px 12px;
+  background-color: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 6px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-actions {
+  display: flex;
+  gap: 16px;
+  width: 100%;
+}
+
 .broadcast-btn {
   flex: 1;
 }
@@ -153,6 +232,16 @@
   .broadcast-btn {
     width: 100%;
   }
+
+  .address-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .location-btn {
+    align-self: flex-start;
+  }
 }
 
 @media (max-width: 640px) {
@@ -179,6 +268,10 @@
     font-size: 14px;
     height: 38px;
     padding: 8px 10px;
+  }
+
+  .form-title {
+    font-size: 20px;
   }
 }
 
@@ -215,5 +308,9 @@
     font-size: 14px;
     height: 36px;
     padding: 6px 8px;
+  }
+
+  .modal-overlay {
+    padding: 10px;
   }
 }
