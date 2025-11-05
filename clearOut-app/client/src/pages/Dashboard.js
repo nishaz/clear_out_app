@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Navigation from '../components/Navigation';
 import { broadcastService } from '../services/broadcastService';
 import '../styles/Dashboard.css';
@@ -8,11 +9,10 @@ import '../styles/RecyclingStats.css';
 const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user, onEditBroadcast }) => { 
   const [activeTab, setActiveTab] = useState('Home');
   const [broadcastView, setBroadcastView] = useState('all');
-  const [broadcasts, setBroadcasts] = useState([]);
-  const [myBroadcasts, setMyBroadcasts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [currentUserId, setCurrentUserId] = useState(null);
+  
+  const queryClient = useQueryClient();
+  const token = localStorage.getItem('supabase_token');
 
   const isAdmin = (() => {
     if (user && user.role) return user.role === 'admin';
@@ -29,10 +29,43 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user, onEditBr
     setActiveTab(tabId.charAt(0).toUpperCase() + tabId.slice(1));
   };
 
+  const { 
+    data: broadcasts = [], 
+    isLoading: broadcastsLoading, 
+    error: broadcastsError 
+  } = useQuery({
+    queryKey: ['broadcasts'],
+    queryFn: async () => {
+      const response = await broadcastService.getBroadcasts();
+      return response.broadcasts || [];
+    },
+    refetchInterval: 30000, 
+  });
+
+  const { 
+    data: myBroadcasts = [], 
+    isLoading: myBroadcastsLoading 
+  } = useQuery({
+    queryKey: ['my-broadcasts'],
+    queryFn: async () => {
+      const response = await broadcastService.getMyBroadcasts(token);
+      return response.broadcasts || [];
+    },
+    enabled: !!token, 
+    refetchInterval: 30000,
+  });
+
+  const deleteBroadcastMutation = useMutation({
+    mutationFn: (broadcastID) => 
+      broadcastService.deleteBroadcast(token, broadcastID),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['broadcasts']);
+      queryClient.invalidateQueries(['my-broadcasts']);
+    },
+  });
+
   useEffect(() => {
     loadCurrentUser();
-    loadBroadcasts();
-    loadMyBroadcasts();
   }, []);
 
   const loadCurrentUser = () => {
@@ -48,56 +81,13 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user, onEditBr
     }
   };
 
-  const loadBroadcasts = async () => {
-    try {
-      setLoading(true);
-      const response = await broadcastService.getBroadcasts();
-      const broadcastsArray = response.broadcasts || [];
-      
-      console.log('All broadcasts:', broadcastsArray);
-      setBroadcasts(broadcastsArray);
-      
-    } catch (err) {
-      console.error('Error loading broadcasts:', err);
-      setError(err.message);
-      setBroadcasts([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadMyBroadcasts = async () => {
-    try {
-      const token = localStorage.getItem('supabase_token');
-      if (!token) {
-        setMyBroadcasts([]);
-        return;
-      }
-      const response = await broadcastService.getMyBroadcasts(token);
-      const myBroadcastsArray = response.broadcasts || [];
-      console.log('My broadcasts:', myBroadcastsArray);
-      setMyBroadcasts(myBroadcastsArray);
-    } catch (err) {
-      console.error('Error loading my broadcasts:', err);
-      setMyBroadcasts([]);
-    }
-  };
-
   const handleDeleteBroadcast = async (broadcastId) => {
     if (!window.confirm('Are you sure you want to delete this broadcast?')) {
       return;
     }
 
     try {
-      const token = localStorage.getItem('supabase_token');
-      if (!token) {
-        throw new Error('Not authenticated');
-      }
-
-      await broadcastService.deleteBroadcast(token, broadcastId);
-
-      await Promise.all([loadBroadcasts(), loadMyBroadcasts()]);
-      
+      await deleteBroadcastMutation.mutateAsync(broadcastId);
       alert('Broadcast deleted successfully');
     } catch (err) {
       console.error('Error deleting broadcast:', err);
@@ -174,6 +164,9 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user, onEditBr
   const nextTier = tiers.find(t => t.min > currentTier.min) || null;
   const progressToNext = nextTier ? Math.min(100, Math.round(((points - currentTier.min) / (nextTier.min - currentTier.min)) * 100)) : 100;
 
+  const loading = broadcastsLoading || myBroadcastsLoading;
+  const error = broadcastsError;
+
   return (
     <div className="dashboard">
       <Navigation
@@ -223,7 +216,7 @@ const Dashboard = ({ onLogout, onNavigate, onShowCreateBroadcast, user, onEditBr
             {loading ? (
               <div className="loading-message">Loading broadcasts...</div>
             ) : error ? (
-              <div className="error-message">Error loading broadcasts: {error}</div>
+              <div className="error-message">Error loading broadcasts: {error.message}</div>
             ) : filteredBroadcasts.length === 0 ? (
               <div className="no-broadcasts">
                 {broadcastView === 'mine' 

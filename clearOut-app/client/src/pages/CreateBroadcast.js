@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query'; // ✅ ADD THIS
 import { broadcastService } from '../services/broadcastService';
 import Input from '../components/Input';
 import Button from '../components/Button';
@@ -6,6 +7,8 @@ import '../styles/CreateBroadcast.css';
 
 const CreateBroadcast = ({ onClose, onSubmit, editingBroadcast = null }) => {
   const isEditMode = Boolean(editingBroadcast);
+  const queryClient = useQueryClient();
+  const token = localStorage.getItem('supabase_token');
   
   const [formData, setFormData] = useState({
     eventTitle: '',
@@ -19,8 +22,29 @@ const CreateBroadcast = ({ onClose, onSubmit, editingBroadcast = null }) => {
 
   const [locationError, setLocationError] = useState('');
   const [dateError, setDateError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
+
+  // Create broadcast mutation
+  const createBroadcastMutation = useMutation({
+    mutationFn: (broadcastData) => 
+      broadcastService.createBroadcast(token, broadcastData),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['broadcasts']);
+      queryClient.invalidateQueries(['my-broadcasts']);
+    },
+  });
+
+  // Update broadcast mutation
+  const updateBroadcastMutation = useMutation({
+    mutationFn: ({ broadcastID, updates }) => 
+      broadcastService.updateBroadcast(token, broadcastID, updates),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['broadcasts']);
+      queryClient.invalidateQueries(['my-broadcasts']);
+    },
+  });
+
+  const isSubmitting = createBroadcastMutation.isLoading || updateBroadcastMutation.isLoading;
 
   useEffect(() => {
     if (editingBroadcast) {
@@ -142,21 +166,14 @@ const CreateBroadcast = ({ onClose, onSubmit, editingBroadcast = null }) => {
     return true;
   };
 
-  const handleSubmit = async (e) => {
+   const handleSubmit = async (e) => {
     e.preventDefault();
     
     if (!validateDates()) {
       return;
     }
 
-    setIsSubmitting(true);
-
     try {
-      const token = localStorage.getItem('supabase_token');
-      if (!token) {
-        throw new Error('Not authenticated. Please log in again.');
-      }
-
       const startDate = new Date(`${formData.fromDate}T${formData.fromTime}`);
       const endDate = new Date(`${formData.toDate}T${formData.toTime}`);
 
@@ -170,9 +187,12 @@ const CreateBroadcast = ({ onClose, onSubmit, editingBroadcast = null }) => {
 
       let result;
       if (isEditMode) {
-        result = await broadcastService.updateBroadcast(token, editingBroadcast.broadcastID, broadcastPayload);
+        result = await updateBroadcastMutation.mutateAsync({
+          broadcastID: editingBroadcast.broadcastID,
+          updates: broadcastPayload
+        });
       } else {
-        result = await broadcastService.createBroadcast(token, broadcastPayload);
+        result = await createBroadcastMutation.mutateAsync(broadcastPayload);
       }
 
       if (onSubmit) onSubmit(result);
@@ -184,8 +204,6 @@ const CreateBroadcast = ({ onClose, onSubmit, editingBroadcast = null }) => {
       } else {
         alert(err.message || `Failed to ${isEditMode ? 'update' : 'create'} broadcast`);
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

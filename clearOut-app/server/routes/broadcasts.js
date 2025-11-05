@@ -10,6 +10,32 @@ const supabase = createClient(
   process.env.supabaseKey
 );
 
+const updateExpiredBroadcasts = async () => {
+  try {
+    const now = new Date().toISOString();
+    
+    const { data, error } = await supabase
+      .from('broadcasts')
+      .update({ 
+        status: 'expired', 
+        updated_at: now 
+      })
+      .lt('endDate', now)
+      .eq('status', 'active');
+
+    if (error) throw error;
+    
+    if (data && data.length > 0) {
+      console.log(`🔄 Auto-updated ${data.length} expired broadcasts`);
+    }
+  } catch (error) {
+    console.error('Error auto-updating broadcasts:', error);
+  }
+};
+
+setInterval(updateExpiredBroadcasts, 10000);
+setTimeout(updateExpiredBroadcasts, 2000);
+
 // Middleware to authenticate user
 const authenticateUser = async (req, res, next) => {
   try {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LoginPage from './pages/LoginPage';
 import Dashboard from './pages/Dashboard';
 import Marketplace from './pages/Marketplace';
@@ -13,6 +14,8 @@ import AdminFunctions from './pages/AdminFunctions';
 import ProtectedRoute from './components/protectedRoute';
 import { authService } from './services/authService';
 import './App.css';
+
+const queryClient = new QueryClient();
 
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -196,29 +199,31 @@ function App() {
   }
 
   return (
-    <div className="App">
-      {isLoggedIn ? (
-        <>
-          {renderCurrentPage()}
-          {showCreateListing && (
-            <CreateListing
-              onClose={handleCloseCreateListing}
-              onSubmit={handleCreateListing}
-              editingListing={editingListing}
-            />
-          )}
-          {showCreateBroadcast && (
-            <CreateBroadcast
-              onClose={handleCloseCreateBroadcast}
-              onSubmit={handleCreateBroadcast}
-              editingBroadcast={editingBroadcast} 
-            />
-          )}
-        </>
-      ) : (
-        <LoginPage onLogin={handleLogin} onRegister={handleRegister} />
-      )}
-    </div>
+    <QueryClientProvider client={queryClient}>
+      <div className="App">
+        {isLoggedIn ? (
+          <>
+            {renderCurrentPage()}
+            {showCreateListing && (
+              <CreateListing
+                onClose={handleCloseCreateListing}
+                onSubmit={handleCreateListing}
+                editingListing={editingListing}
+              />
+            )}
+            {showCreateBroadcast && (
+              <CreateBroadcast
+                onClose={handleCloseCreateBroadcast}
+                onSubmit={handleCreateBroadcast}
+                editingBroadcast={editingBroadcast} 
+              />
+            )}
+          </>
+        ) : (
+          <LoginPage onLogin={handleLogin} onRegister={handleRegister} />
+        )}
+      </div>
+    </QueryClientProvider>
   );
 }
 
