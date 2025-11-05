@@ -112,7 +112,7 @@ router.post('/register', async (req, res) => {
         email: authData.user.email,
         name: name,
         address: address,
-        role: 'user', // added - set default role
+        role: 'member', //set default role
         created_at: new Date().toISOString(),
         points: 0
       }])
