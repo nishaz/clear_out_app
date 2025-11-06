@@ -32,7 +32,6 @@
   font-weight: 500;
 }
 
-
 .loading-state, .empty-state {
   text-align: center;
   padding: 40px;
@@ -56,7 +55,6 @@
   padding: 16px;
   background: #F8FAFC;
   width: 100%;
-
 }
 
 .listing-header {
@@ -99,7 +97,6 @@
   background: #f8f9fa;
   border-radius: 6px;
   border: 1px solid #e9ecef;
-
   width: fit-content;
 }
 
@@ -116,7 +113,6 @@
 /* Listing details */
 .listing-details {
   margin-bottom: 12px;
-
   width: 100%;
 }
 
@@ -124,7 +120,6 @@
   display: flex;
   margin-bottom: 8px;
   align-items: flex-start;
-  /* Allow natural flow */
   width: 100%;
 }
 
@@ -142,7 +137,6 @@
   font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
   font-size: 13px;
   line-height: 1.4;
-  /* Allow text to wrap naturally */
   word-wrap: break-word;
   overflow-wrap: break-word;
 }
@@ -165,9 +159,7 @@
   white-space: pre-wrap; 
 }
 
-
 .listing-card > * {
-
   height: auto;
   min-height: auto;
 }
@@ -181,7 +173,6 @@
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid #e2e8f0;
-
   width: 100%;
 }
 
@@ -201,103 +192,6 @@
   margin: 0 auto;
 }
 
-@media (max-width: 768px) {
-  .admin-main-content {
-    padding: 16px;
-  }
-  
-  .listings-container {
-    max-width: 100%;
-  }
-  
-  .listing-card {
-    padding: 12px;
-  }
-  
-  .listing-meta {
-    flex-direction: column;
-    gap: 4px;
-  }
-  
-  .detail-item {
-    flex-direction: column;
-    align-items: flex-start;
-    margin-bottom: 6px;
-  }
-  
-  .detail-item label {
-    min-width: auto;
-    margin-bottom: 2px;
-    font-size: 12px;
-  }
-  
-  .detail-item span {
-    font-size: 12px;
-    width: 100%;
-  }
-  
-  .listing-thumb-wrapper {
-    max-width: 160px;
-    margin: 6px 0;
-  }
-  
-  .listing-thumb {
-    max-width: 140px;
-    max-height: 100px;
-  }
-  
-  .listing-actions {
-    flex-direction: column;
-    gap: 8px;
-    align-items: stretch;
-  }
-  
-  .flag-actions {
-    justify-content: space-between;
-    width: 100%;
-    gap: 4px;
-  }
-  
-  .flag-actions button {
-    flex: 1;
-    min-width: 0;
-  }
-  
-  .listing-description {
-    font-size: 12px;
-    padding: 6px 8px;
-    margin: 2px 0 0 0;
-  }
-}
-
-@media (max-width: 480px) {
-  .listing-header {
-    margin-bottom: 8px;
-  }
-  
-  .listing-title {
-    font-size: 16px;
-  }
-  
-  .listing-meta {
-    font-size: 12px;
-  }
-  
-  .detail-item {
-    margin-bottom: 4px;
-  }
-  
-  .listing-description {
-    font-size: 12px;
-    padding: 6px 8px;
-  }
-}
-
-/* Ensure no element has fixed height that would cause overflow */
-.listing-card * {
-  max-width: 100%;
-  box-sizing: border-box;
-}
 /* Modal */
 .modal-overlay {
   position: fixed;
@@ -468,9 +362,82 @@
   border-bottom: none;
 }
 
-/* Ban Form */
+/* Ban/Unban Section Styling - Option 1 */
 .ban-form-container {
   max-width: 500px;
+  margin-bottom: 32px;
+}
+
+.ban-section-title {
+  color: #1E293B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #DC2626;
+}
+
+.unban-section {
+  max-width: 500px;
+}
+
+.unban-section-title {
+  color: #1E293B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 16px 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #3B82F6;
+}
+
+.unban-form-container {
+  background: #F8FAFC;
+  border-radius: 8px;
+  padding: 20px;
+  border: 1px solid #E2E8F0;
+}
+
+/* Section Divider */
+.section-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, #E2E8F0 20%, #E2E8F0 80%, transparent 100%);
+  margin: 32px 0;
+  position: relative;
+}
+
+.section-divider::before {
+  content: "OR";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  padding: 0 12px;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Banned User Details */
+.banned-user-details {
+  background: white;
+  border-radius: 6px;
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid #E2E8F0;
+}
+
+.banned-user-details p {
+  margin: 8px 0;
+  color: #64748B;
+  font-family: Inter, -apple-system, Roboto, Helvetica, sans-serif;
+  font-size: 14px;
+}
+
+.banned-user-details strong {
+  color: #374151;
 }
 
 .access-denied {
@@ -576,4 +543,114 @@
     max-width: 150px;
     max-height: 120px;
   }
+
+  .admin-main-content {
+    padding: 16px;
+  }
+  
+  .listings-container {
+    max-width: 100%;
+  }
+  
+  .listing-card {
+    padding: 12px;
+  }
+  
+  .listing-meta {
+    flex-direction: column;
+    gap: 4px;
+  }
+  
+  .detail-item {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-bottom: 6px;
+  }
+  
+  .detail-item label {
+    min-width: auto;
+    margin-bottom: 2px;
+    font-size: 12px;
+  }
+  
+  .detail-item span {
+    font-size: 12px;
+    width: 100%;
+  }
+  
+  .listing-thumb-wrapper {
+    max-width: 160px;
+    margin: 6px 0;
+  }
+  
+  .listing-thumb {
+    max-width: 140px;
+    max-height: 100px;
+  }
+  
+  .listing-actions {
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+  }
+  
+  .flag-actions {
+    justify-content: space-between;
+    width: 100%;
+    gap: 4px;
+  }
+  
+  .flag-actions button {
+    flex: 1;
+    min-width: 0;
+  }
+  
+  .listing-description {
+    font-size: 12px;
+    padding: 6px 8px;
+    margin: 2px 0 0 0;
+  }
+
+  /* Ban Section Responsive */
+  .ban-form-container,
+  .unban-section {
+    max-width: 100%;
+  }
+  
+  .section-divider {
+    margin: 24px 0;
+  }
+  
+  .unban-form-container {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .listing-header {
+    margin-bottom: 8px;
+  }
+  
+  .listing-title {
+    font-size: 16px;
+  }
+  
+  .listing-meta {
+    font-size: 12px;
+  }
+  
+  .detail-item {
+    margin-bottom: 4px;
+  }
+  
+  .listing-description {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+}
+
+/* Ensure no element has fixed height that would cause overflow */
+.listing-card * {
+  max-width: 100%;
+  box-sizing: border-box;
 }
