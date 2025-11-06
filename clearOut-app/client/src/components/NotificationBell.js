@@ -51,16 +51,14 @@ const NotificationBell = ({ user }) => {
     }
   };
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const toggleOpen = () => {
-    setOpen(!open);
-  };
+  const toggleOpen = () => setOpen(!open);
 
   const markRead = async (id) => {
     try {
       await api.post('/notifications/mark-read', { id });
-      setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     } catch (e) {
       console.error('Failed to mark read', e);
     }
@@ -69,7 +67,7 @@ const NotificationBell = ({ user }) => {
   const markAllRead = async () => {
     try {
       await api.post('/notifications/mark-all-read', {});
-      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch (e) {
       console.error('Failed to mark all read', e);
     }
@@ -95,9 +93,15 @@ const NotificationBell = ({ user }) => {
             ) : notifications.length === 0 ? (
               <div className="notif-empty">No notifications</div>
             ) : (
-              notifications.map(n => (
-                <div key={n.id} className={`notif-item ${n.read ? 'read' : 'unread'}`} onClick={() => markRead(n.id)}>
-                  <div className={`notif-title ${n.type === 'warning' ? 'warning' : (n.type === 'info' ? 'info' : '')}`}>{n.title}</div>
+              notifications.map((n) => (
+                <div
+                  key={n.id}
+                  className={`notif-item ${n.read ? 'read' : 'unread'}`}
+                  onClick={() => markRead(n.id)}
+                >
+                  <div className={`notif-title ${n.type === 'warning' ? 'warning' : (n.type === 'info' ? 'info' : (n.type === 'violation' ? 'violation' : (n.type === 'removal' ? 'removal' : '')) )}`}>
+                    {n.title}
+                  </div>
                   <div className="notif-message">{n.message}</div>
                   <div className="notif-date">{new Date(n.created_at).toLocaleString()}</div>
                 </div>
