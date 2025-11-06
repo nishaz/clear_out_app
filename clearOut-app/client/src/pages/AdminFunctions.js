@@ -5,6 +5,7 @@ import Dropdown from '../components/Dropdown';
 import Input from '../components/Input';
 import { supabase } from '../services/supabaseClient';
 import { api } from '../utils/api';
+import { reportService } from '../services/reportService';
 import '../styles/AdminFunctions.css';
 import '../components/AdminComponents/AdminComponents.css';
 
@@ -43,7 +44,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     }
   };
 
-  // ---------------- Manage Flagged Posts ----------------
+  // ------------------------------- Manage Flagged Posts ------------------------------
   const [flaggedListings, setFlaggedListings] = useState([]);
   const [flagsLoading, setFlagsLoading] = useState(true);
   const [modalListing, setModalListing] = useState(null);
@@ -55,37 +56,71 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     try {
       setFlagsLoading(true);
 
-      const { data, error } = await supabase
+      // First, get all reports
+      const { data: reportsData, error: reportsError } = await supabase
         .from('reports')
-        .select(`
-          "reportID",
-          created_at,
-          reason,
-          status,
-          listing_id,
-          listing_owner_id,
-          users:listing_owner_id ( email, name ),
-          listings:listing_id ( * )
-        `)
+        .select('*')
         .in('status', ['open', 'confirmed'])
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (reportsError) throw reportsError;
 
+      if (!reportsData || reportsData.length === 0) {
+        setFlaggedListings([]);
+        setFlagsLoading(false);
+        return;
+      }
+
+      // Get listing IDs from reports
+      const listingIds = [...new Set(reportsData.map(r => r.listing_id))];
+
+      // Get listing details - separate query
+      const { data: listingsData, error: listingsError } = await supabase
+        .from('listings')
+        .select('*')
+        .in('"listingID"', listingIds);
+
+      if (listingsError) throw listingsError;
+
+      // Get owner IDs from listings to fetch user emails
+      const ownerIds = [...new Set(listingsData.map(l => l.ownerID))];
+
+      // Get user details for listing owners
+      const { data: usersData, error: usersError } = await supabase
+        .from('users')
+        .select('id, email, name')
+        .in('id', ownerIds);
+
+      if (usersError) throw usersError;
+
+      // Create maps for easy lookup
+      const listingsMap = new Map();
+      (listingsData || []).forEach(l => {
+        listingsMap.set(l.listingID, l);
+      });
+
+      const usersMap = new Map();
+      (usersData || []).forEach(u => {
+        usersMap.set(u.id, { email: u.email, name: u.name });
+      });
+
+      // Group reports by listing_id
       const map = new Map();
-      for (const r of data || []) {
+      for (const r of reportsData) {
         const key = r.listing_id;
-        const ownerEmail = r.users?.email || 'Unknown';
-        const rawListing = r.listings || {};
+        const rawListing = listingsMap.get(r.listing_id) || {};
         const listingTitle = rawListing.title || '(Untitled)';
         const listingDesc = rawListing.description || '';
+        const listingOwnerId = rawListing.ownerID || 'Unknown';
+        const ownerInfo = usersMap.get(listingOwnerId) || { email: 'Unknown', name: 'Unknown' };
 
         if (!map.has(key)) {
           map.set(key, {
             id: r.listing_id,
             listing_id: r.listing_id,
-            owner_id: r.listing_owner_id,
-            user_email: ownerEmail,
+            owner_id: listingOwnerId,
+            user_email: ownerInfo.email,
+            user_name: ownerInfo.name,
             raw_listing: rawListing,
             title: listingTitle,
             description: listingDesc,
@@ -155,6 +190,8 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     try {
       setModalBusy(true);
       const now = new Date().toISOString();
+      
+      // Update report status
       const { error } = await supabase
         .from('reports')
         .update({ status: 'confirmed', confirmed_at: now })
@@ -163,8 +200,16 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (error) throw error;
 
-      alert('Report(s) confirmed. Consider notifying the user below.');
+      // Send notification to listing owner 
+      await reportService.notifyListingOwner(
+        modalListing.listing.listing_id, 
+        'confirmed',
+        notifyMessage || `Your post "${modalListing.listing.title}" has been flagged for: ${modalListing.listing.latest_reason}`
+      );
+
+      alert('Report confirmed and listing owner has been notified.');
       setModalListing(null);
+      setNotifyMessage('');
       fetchFlaggedListings();
     } catch (error) {
       console.error('Error confirming report(s):', error);
@@ -178,6 +223,8 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     if (!modalListing) return;
     try {
       setModalBusy(true);
+      
+      // Remove the listing
       const { error } = await supabase
         .from('listings')
         .delete()
@@ -185,8 +232,16 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (error) throw error;
 
-      alert('Post removed successfully');
+      // Send notification to listing owner ONLY - admins don't get notified
+      await reportService.notifyListingOwner(
+        modalListing.listing.listing_id, 
+        'removed',
+        notifyMessage || `Your post "${modalListing.listing.title}" has been removed for policy violations.`
+      );
+
+      alert('Post removed and listing owner has been notified.');
       setModalListing(null);
+      setNotifyMessage('');
       fetchFlaggedListings();
     } catch (error) {
       console.error('Error removing post:', error);
@@ -196,28 +251,212 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     }
   };
 
-  const sendNotification = async () => {
-    if (!modalListing) return;
+  // ---------------------------------- Manage Flagged Broadcasts ---------------------------------------
+  const [flaggedBroadcasts, setFlaggedBroadcasts] = useState([]);
+  const [broadcastsLoading, setBroadcastsLoading] = useState(true);
+  const [modalBroadcast, setModalBroadcast] = useState(null);
+
+  const fetchFlaggedBroadcasts = async () => {
     try {
-      const payload = {
-        userID: modalListing.listing.owner_id,
-        listingID: modalListing.listing.listing_id,
-        title: 'Admin Notice',
-        message: notifyMessage,
-        type: notifyType,
-      };
+      setBroadcastsLoading(true);
 
-      await api.post('/notifications/create', payload);
+      // Get broadcast reports
+      const { data: reportsData, error: reportsError } = await supabase
+        .from('broadcast_reports')
+        .select('*')
+        .in('status', ['open', 'confirmed'])
+        .order('created_at', { ascending: false });
 
-      alert('Notification sent successfully');
-      setNotifyMessage('');
+      if (reportsError) throw reportsError;
+
+      if (!reportsData || reportsData.length === 0) {
+        setFlaggedBroadcasts([]);
+        setBroadcastsLoading(false);
+        return;
+      }
+
+      // Get broadcast IDs from reports
+      const broadcastIds = [...new Set(reportsData.map(r => r.broadcast_id))];
+
+      // Get broadcast details - separate query
+      const { data: broadcastsData, error: broadcastsError } = await supabase
+        .from('broadcasts')
+        .select('*')
+        .in('"broadcastID"', broadcastIds);
+
+      if (broadcastsError) throw broadcastsError;
+
+      // Get owner IDs from broadcasts to fetch user emails
+      const ownerIds = [...new Set(broadcastsData.map(b => b.ownerID))];
+
+      // Get user details for broadcast owners
+      const { data: usersData, error: usersError } = await supabase
+        .from('users')
+        .select('id, email')
+        .in('id', ownerIds);
+
+      if (usersError) throw usersError;
+
+      // Create maps for easy lookup
+      const broadcastsMap = new Map();
+      (broadcastsData || []).forEach(b => {
+        broadcastsMap.set(b.broadcastID, b);
+      });
+
+      const usersMap = new Map();
+      (usersData || []).forEach(u => {
+        usersMap.set(u.id, u.email);
+      });
+
+      // Group reports by broadcast_id
+      const map = new Map();
+      for (const r of reportsData) {
+        const key = r.broadcast_id;
+        const rawBroadcast = broadcastsMap.get(r.broadcast_id) || {};
+        const broadcastTitle = rawBroadcast.title || '(Untitled Broadcast)';
+        const broadcastDescription = rawBroadcast.description || '';
+        const broadcastAddress = rawBroadcast.address || '';
+        const broadcastOwnerId = rawBroadcast.ownerID || 'Unknown';
+        const ownerEmail = usersMap.get(broadcastOwnerId) || 'Unknown';
+
+        if (!map.has(key)) {
+          map.set(key, {
+            id: r.broadcast_id,
+            broadcast_id: r.broadcast_id,
+            owner_id: broadcastOwnerId,
+            owner_email: ownerEmail,
+            raw_broadcast: rawBroadcast,
+            title: broadcastTitle,
+            description: broadcastDescription,
+            address: broadcastAddress,
+            reports: [],
+            reports_count: 0,
+            latest_reason: r.reason,
+            first_reported_at: r.created_at,
+            last_reported_at: r.created_at,
+            any_confirmed: r.status === 'confirmed',
+            latest_confirmed_at: r.status === 'confirmed' ? r.created_at : null,
+          });
+        }
+
+        const bucket = map.get(key);
+        bucket.reports.push(r);
+        bucket.reports_count += 1;
+
+        if (new Date(r.created_at) > new Date(bucket.last_reported_at)) {
+          bucket.last_reported_at = r.created_at;
+          bucket.latest_reason = r.reason;
+        }
+        if (new Date(r.created_at) < new Date(bucket.first_reported_at)) {
+          bucket.first_reported_at = r.created_at;
+        }
+        if (r.status === 'confirmed') {
+          bucket.any_confirmed = true;
+          if (!bucket.latest_confirmed_at || new Date(r.created_at) > new Date(bucket.latest_confirmed_at)) {
+            bucket.latest_confirmed_at = r.created_at;
+          }
+        }
+      }
+
+      const grouped = Array.from(map.values()).sort(
+        (a, b) => new Date(b.last_reported_at) - new Date(a.last_reported_at)
+      );
+
+      setFlaggedBroadcasts(grouped);
     } catch (error) {
-      console.error('Error sending notification:', error);
-      alert('Error sending notification: ' + error.message);
+      console.error('Error fetching flagged broadcast reports:', error);
+      alert('Error loading flagged broadcast reports: ' + error.message);
+    } finally {
+      setBroadcastsLoading(false);
     }
   };
 
-  // ---------------- Manage Suspensions ----------------
+  const unflagBroadcast = async (broadcastId) => {
+    try {
+      const now = new Date().toISOString();
+      const { error } = await supabase
+        .from('broadcast_reports')
+        .update({ status: 'dismissed', dismissed_at: now })
+        .eq('broadcast_id', broadcastId)
+        .in('status', ['open', 'confirmed']);
+
+      if (error) throw error;
+
+      alert('Reports dismissed for this broadcast');
+      fetchFlaggedBroadcasts();
+    } catch (error) {
+      console.error('Error dismissing broadcast reports:', error);
+      alert('Error: ' + error.message);
+    }
+  };
+
+  const handleConfirmBroadcastFlag = async () => {
+    if (!modalBroadcast) return;
+    try {
+      setModalBusy(true);
+      const now = new Date().toISOString();
+      
+      // Update report status
+      const { error } = await supabase
+        .from('broadcast_reports')
+        .update({ status: 'confirmed', confirmed_at: now })
+        .eq('broadcast_id', modalBroadcast.broadcast.broadcast_id)
+        .eq('status', 'open');
+
+      if (error) throw error;
+
+      // Send notification to broadcast owner 
+      await reportService.notifyListingOwner(
+        modalBroadcast.broadcast.broadcast_id, 
+        'confirmed',
+        notifyMessage || `Your broadcast "${modalBroadcast.broadcast.title}" has been flagged for: ${modalBroadcast.broadcast.latest_reason}`
+      );
+
+      alert('Broadcast report(s) confirmed and owner has been notified.');
+      setModalBroadcast(null);
+      setNotifyMessage('');
+      fetchFlaggedBroadcasts();
+    } catch (error) {
+      console.error('Error confirming broadcast report(s):', error);
+      alert('Error confirming broadcast report(s): ' + error.message);
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const handleRemoveBroadcast = async () => {
+    if (!modalBroadcast) return;
+    try {
+      setModalBusy(true);
+      
+      // Remove the broadcast
+      const { error } = await supabase
+        .from('broadcasts')
+        .delete()
+        .eq('"broadcastID"', modalBroadcast.broadcast.broadcast_id);
+
+      if (error) throw error;
+
+      // Send notification to broadcast owner
+      await reportService.notifyListingOwner(
+        modalBroadcast.broadcast.broadcast_id, 
+        'removed',
+        notifyMessage || `Your broadcast "${modalBroadcast.broadcast.title}" has been removed for policy violations.`
+      );
+
+      alert('Broadcast removed and owner has been notified.');
+      setModalBroadcast(null);
+      setNotifyMessage('');
+      fetchFlaggedBroadcasts();
+    } catch (error) {
+      console.error('Error removing broadcast:', error);
+      alert('Error removing broadcast: ' + error.message);
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  // ---------------- Manage Suspensions ------------------------------------------
   const [users, setUsers] = useState([]);
   const [suspensionsLoading, setSuspensionsLoading] = useState(true);
   const [selectedUserToSuspend, setSelectedUserToSuspend] = useState('');
@@ -357,6 +596,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   useEffect(() => {
     if (!accessLoading && !accessDenied) {
       fetchFlaggedListings();
+      fetchFlaggedBroadcasts();
       fetchUsersWithFlagCounts();
       fetchUsersForBan();
     }
@@ -400,6 +640,9 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
             <button className={`admin-nav-btn ${activeTab === 'listings' ? 'active' : ''}`} onClick={() => setActiveTab('listings')}>
               Manage Flagged Posts
             </button>
+            <button className={`admin-nav-btn ${activeTab === 'broadcasts' ? 'active' : ''}`} onClick={() => setActiveTab('broadcasts')}>
+              Manage Flagged Broadcasts
+            </button>
             <button className={`admin-nav-btn ${activeTab === 'suspension' ? 'active' : ''}`} onClick={() => setActiveTab('suspension')}>
               Suspend Users
             </button>
@@ -435,9 +678,9 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                           </div>
                         </div>
 
-                        {listing.raw_listing?.images && listing.raw_listing.images.length > 0 && (
+                        {listing.raw_listing?.image_url && (
                           <div className="listing-thumb-wrapper">
-                            <img className="listing-thumb" src={Array.isArray(listing.raw_listing.images) ? listing.raw_listing.images[0] : listing.raw_listing.images} alt={listing.title} />
+                            <img className="listing-thumb" src={listing.raw_listing.image_url} alt={listing.title} />
                           </div>
                         )}
 
@@ -451,11 +694,60 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
                         <div className="listing-actions">
                           <div className="flag-actions">
-                            <Button variant="success" size="small" onClick={() => { setModalListing({ listing, type: 'confirm' }); setNotifyType('warning'); setNotifyMessage(`Your post "${listing.title}" has been flagged down for: ${listing.latest_reason}`); }}>Confirm Flag</Button>
-                            <Button variant="danger" size="small" onClick={() => {setModalListing({ listing, type: 'remove' }); setNotifyType('warning'); setNotifyMessage(`Your post "${listing.title}" has been removed`); }}>Remove Post</Button>
+                            <Button variant="success" size="small" onClick={() => { setModalListing({ listing, type: 'confirm' }); setNotifyType('warning'); setNotifyMessage(`Your post "${listing.title}" has been flagged for: ${listing.latest_reason}`); }}>Confirm Flag</Button>
+                            <Button variant="danger" size="small" onClick={() => {setModalListing({ listing, type: 'remove' }); setNotifyType('warning'); setNotifyMessage(`Your post "${listing.title}" has been removed for policy violations.`); }}>Remove Post</Button>
                           </div>
 
                           <Button variant="secondary" size="small" onClick={() => unflagListing(listing.listing_id)}>Dismiss Reports</Button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )
+          )}
+
+          {activeTab === 'broadcasts' && (
+            broadcastsLoading ? (
+              <div className="admin-section"><div className="loading-state">Loading flagged broadcasts...</div></div>
+            ) : (
+              <div className="admin-section">
+                <div className="admin-section-header">
+                  <h2>Manage Flagged Broadcasts</h2>
+                  <p>Review and take action on reported broadcasts</p>
+                </div>
+
+                <div className="listings-container">
+                  {flaggedBroadcasts.length === 0 ? (
+                    <div className="empty-state"><p>No flagged broadcasts to review</p></div>
+                  ) : (
+                    flaggedBroadcasts.map((broadcast) => (
+                      <div key={broadcast.broadcast_id} className="listing-card">
+                        <div className="listing-header">
+                          <h3 className="listing-title">{broadcast.title}</h3>
+                          <div className="listing-meta">
+                            <span className="user-info">Broadcast by: <strong>{broadcast.owner_email}</strong></span>
+                            <span className="flag-count">Reports on this broadcast: <strong>{broadcast.reports_count}</strong></span>
+                          </div>
+                        </div>
+
+                        <div className="listing-details">
+                          <div className="detail-item"><label>Latest Reason:</label><span>{broadcast.latest_reason}</span></div>
+                          <div className="detail-item"><label>First Reported:</label><span>{new Date(broadcast.first_reported_at).toLocaleString()}</span></div>
+                          <div className="detail-item"><label>Last Reported:</label><span>{new Date(broadcast.last_reported_at).toLocaleString()}</span></div>
+                          {broadcast.any_confirmed && (<div className="detail-item"><label>Last Confirmed:</label><span>{new Date(broadcast.latest_confirmed_at).toLocaleString()}</span></div>)}
+                          <div className="detail-item"><label>Description:</label><p className="listing-description">{broadcast.description}</p></div>
+                          <div className="detail-item"><label>Address:</label><p className="listing-description">{broadcast.address}</p></div>
+                        </div>
+
+                        <div className="listing-actions">
+                          <div className="flag-actions">
+                            <Button variant="success" size="small" onClick={() => { setModalBroadcast({ broadcast, type: 'confirm' }); setNotifyType('warning'); setNotifyMessage(`Your broadcast "${broadcast.title}" has been flagged for: ${broadcast.latest_reason}`); }}>Confirm Flag</Button>
+                            <Button variant="danger" size="small" onClick={() => {setModalBroadcast({ broadcast, type: 'remove' }); setNotifyType('warning'); setNotifyMessage(`Your broadcast "${broadcast.title}" has been removed for policy violations.`); }}>Remove Broadcast</Button>
+                          </div>
+
+                          <Button variant="secondary" size="small" onClick={() => unflagBroadcast(broadcast.broadcast_id)}>Dismiss Reports</Button>
                         </div>
                       </div>
                     ))
@@ -533,6 +825,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         </div>
       </div>
 
+      {/* Modal for Listings */}
       {modalListing && (
         <div className="modal-overlay">
           <div className="modal">
@@ -540,21 +833,63 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
             {modalListing.type === 'confirm' ? (
               <>
-                <p className="modal-text">This will mark the report(s) for this post as <b>confirmed</b>. You may notify the user below.</p>
+                <p className="modal-text">This will mark the report(s) for this post as <b>confirmed</b> and notify the listing owner.</p>
                 <div className="notify-user-section">
-                  <h4>Notify User</h4>
+                  <h4>Custom Notification Message (Optional)</h4>
                   <Dropdown label="Notification Type" value={notifyType} onChange={(e) => setNotifyType(e.target.value)} options={[{ value: 'warning', label: 'Warning' }, { value: 'violation', label: 'Policy Violation' }, { value: 'removal', label: 'Content Removal' }]} />
-                  <Input label="Message" type="textarea" value={notifyMessage} onChange={(e) => setNotifyMessage(e.target.value)} placeholder="Enter notification message..." rows={3} />
-                  <Button variant="primary" onClick={sendNotification} width="fit">Send Notification</Button>
+                  <Input label="Message" type="textarea" value={notifyMessage} onChange={(e) => setNotifyMessage(e.target.value)} placeholder="Enter custom notification message (optional)..." rows={3} />
                 </div>
               </>
             ) : (
-              <p className="modal-text">This will permanently remove the post from the platform. This action cannot be undone.</p>
+              <>
+                <p className="modal-text">This will permanently remove the post from the platform and notify the listing owner.</p>
+                <p className="warning-text"><strong>Warning:</strong> This action cannot be undone.</p>
+                <div className="notify-user-section">
+                  <h4>Custom Notification Message (Optional)</h4>
+                  <Dropdown label="Notification Type" value={notifyType} onChange={(e) => setNotifyType(e.target.value)} options={[{ value: 'warning', label: 'Warning' }, { value: 'violation', label: 'Policy Violation' }, { value: 'removal', label: 'Content Removal' }]} />
+                  <Input label="Message" type="textarea" value={notifyMessage} onChange={(e) => setNotifyMessage(e.target.value)} placeholder="Enter custom notification message (optional)..." rows={3} />
+                </div>
+              </>
             )}
 
             <div className="modal-actions">
-              <Button variant={modalListing.type === 'confirm' ? 'success' : 'danger'} onClick={modalListing.type === 'confirm' ? handleConfirmFlag : handleRemovePost} disabled={modalBusy}>{modalBusy ? 'Working…' : (modalListing.type === 'confirm' ? 'Confirm Flag' : 'Remove Post')}</Button>
-              <Button variant="cancel" onClick={() => setModalListing(null)}>Cancel</Button>
+              <Button variant={modalListing.type === 'confirm' ? 'success' : 'danger'} onClick={modalListing.type === 'confirm' ? handleConfirmFlag : handleRemovePost} disabled={modalBusy}>{modalBusy ? 'Working…' : (modalListing.type === 'confirm' ? 'Confirm Flag & Notify Owner' : 'Remove Post & Notify Owner')}</Button>
+              <Button variant="cancel" onClick={() => {setModalListing(null); setNotifyMessage('');}}>Cancel</Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal for Broadcasts */}
+      {modalBroadcast && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3 className="modal-title">{modalBroadcast.type === 'confirm' ? 'Confirm Broadcast Flag' : 'Remove Broadcast'}</h3>
+
+            {modalBroadcast.type === 'confirm' ? (
+              <>
+                <p className="modal-text">This will mark the report(s) for this broadcast as <b>confirmed</b> and notify the broadcast owner.</p>
+                <div className="notify-user-section">
+                  <h4>Custom Notification Message (Optional)</h4>
+                  <Dropdown label="Notification Type" value={notifyType} onChange={(e) => setNotifyType(e.target.value)} options={[{ value: 'warning', label: 'Warning' }, { value: 'violation', label: 'Policy Violation' }, { value: 'removal', label: 'Content Removal' }]} />
+                  <Input label="Message" type="textarea" value={notifyMessage} onChange={(e) => setNotifyMessage(e.target.value)} placeholder="Enter custom notification message (optional)..." rows={3} />
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="modal-text">This will permanently remove the broadcast from the platform and notify the broadcast owner.</p>
+                <p className="warning-text"><strong>Warning:</strong> This action cannot be undone.</p>
+                <div className="notify-user-section">
+                  <h4>Custom Notification Message (Optional)</h4>
+                  <Dropdown label="Notification Type" value={notifyType} onChange={(e) => setNotifyType(e.target.value)} options={[{ value: 'warning', label: 'Warning' }, { value: 'violation', label: 'Policy Violation' }, { value: 'removal', label: 'Content Removal' }]} />
+                  <Input label="Message" type="textarea" value={notifyMessage} onChange={(e) => setNotifyMessage(e.target.value)} placeholder="Enter custom notification message (optional)..." rows={3} />
+                </div>
+              </>
+            )}
+
+            <div className="modal-actions">
+              <Button variant={modalBroadcast.type === 'confirm' ? 'success' : 'danger'} onClick={modalBroadcast.type === 'confirm' ? handleConfirmBroadcastFlag : handleRemoveBroadcast} disabled={modalBusy}>{modalBusy ? 'Working…' : (modalBroadcast.type === 'confirm' ? 'Confirm Flag & Notify Owner' : 'Remove Broadcast & Notify Owner')}</Button>
+              <Button variant="cancel" onClick={() => {setModalBroadcast(null); setNotifyMessage('');}}>Cancel</Button>
             </div>
           </div>
         </div>

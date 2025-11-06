@@ -5,7 +5,7 @@
 
 .admin-content-wrapper {
   display: flex;
-  margin-top: 80px; /* Account for fixed navigation */
+  margin-top: 80px; 
   min-height: calc(100vh - 80px);
 }
 
