@@ -76,13 +76,12 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     try {
       setFlagsLoading(true);
 
-      // Load only open/confirmed (removed/dismissed are excluded)
+      // Only open/confirmed 
       const { data: reportsData, error: reportsError } = await supabase
         .from('reports')
         .select('*')
         .in('status', ['open', 'confirmed'])
         .order('created_at', { ascending: false });
-
       if (reportsError) throw reportsError;
 
       if (!reportsData || reportsData.length === 0) {
@@ -97,7 +96,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .from('listings')
         .select('*')
         .in('"listingID"', listingIds);
-
       if (listingsError) throw listingsError;
 
       const ownerIds = [...new Set((listingsData || []).map((l) => l.ownerID))];
@@ -106,7 +104,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .from('users')
         .select('id, email, name')
         .in('id', ownerIds);
-
       if (usersError) throw usersError;
 
       const listingsMap = new Map();
@@ -176,18 +173,27 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     }
   };
 
+  // Dismiss 
   const unflagListing = async (listingId) => {
     try {
       const now = new Date().toISOString();
+
+      // 1) Ensure listing is active (restored)
+      const { error: lErr } = await supabase
+        .from('listings')
+        .update({ status: 'active', updated_at: now })
+        .eq('"listingID"', listingId);
+      if (lErr) throw lErr;
+
+      // 2) Dismiss reports
       const { error } = await supabase
         .from('reports')
         .update({ status: 'dismissed', dismissed_at: now })
         .eq('listing_id', listingId)
         .in('status', ['open', 'confirmed']);
-
       if (error) throw error;
 
-      alert('Reports dismissed for this listing');
+      alert('Report(s) dismissed. Listing remains visible.');
       fetchFlaggedListings();
     } catch (error) {
       console.error('Error dismissing reports:', safeStringify(error));
@@ -195,20 +201,52 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     }
   };
 
+  //increment owner's users.flagged_count
+  const incrementOwnerFlagCount = async (listingId) => {
+    try {
+      const { data: listing, error: lErr } = await supabase
+        .from('listings')
+        .select('"ownerID"')
+        .eq('"listingID"', listingId)
+        .single();
+      if (lErr || !listing?.ownerID) return;
+
+      const { data: userRow, error: uErr } = await supabase
+        .from('users')
+        .select('flagged_count')
+        .eq('id', listing.ownerID)
+        .single();
+      if (uErr) return;
+
+      const current = Number(userRow?.flagged_count ?? 0);
+      await supabase
+        .from('users')
+        .update({ flagged_count: current + 1 })
+        .eq('id', listing.ownerID);
+    } catch (e) {
+      console.warn('[incrementOwnerFlagCount] ignored:', safeStringify(e));
+    }
+  };
+
+  // Confirm 
   const handleConfirmFlag = async () => {
     if (!modalListing) return;
     try {
       setModalBusy(true);
       const now = new Date().toISOString();
 
+      // Confirm open reports
       const { error } = await supabase
         .from('reports')
         .update({ status: 'confirmed', confirmed_at: now })
         .eq('listing_id', modalListing.listing.listing_id)
         .eq('status', 'open');
-
       if (error) throw error;
 
+      // Increment owner's flagged_count
+      await incrementOwnerFlagCount(modalListing.listing.listing_id);
+
+      // Notify (best-effort)
       try {
         await reportService.notifyListingOwner(
           modalListing.listing.listing_id,
@@ -220,7 +258,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         console.warn('Notify listing owner failed (non-fatal):', safeStringify(nerr));
       }
 
-      alert('Report confirmed and listing owner has been notified.');
+      alert('Report confirmed and owner notified.');
       setModalListing(null);
       setNotifyMessage('');
       fetchFlaggedListings();
@@ -232,6 +270,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     }
   };
 
+  // Delete = soft-delete listing + mark all related reports removed
   const handleRemovePost = async () => {
     if (!modalListing) return;
     try {
@@ -243,10 +282,10 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .from('reports')
         .update({ status: 'removed', dismissed_at: now })
         .eq('listing_id', modalListing.listing.listing_id)
-        .in('status', ['open', 'confirmed', 'dismissed']); // cover any
+        .in('status', ['open', 'confirmed', 'dismissed']);
       if (repErr) throw repErr;
 
-      // 2) Soft-delete listing by setting status: 'removed'
+      // 2) Soft-delete listing
       const { error: listErr } = await supabase
         .from('listings')
         .update({ status: 'removed', updated_at: now })
@@ -263,7 +302,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         console.warn('Notify listing owner failed (non-fatal):', safeStringify(nerr));
       }
 
-      alert('Post removed, related reports marked as removed, and owner notified.');
+      alert('Post deleted and owner notified.');
       setModalListing(null);
       setNotifyMessage('');
       fetchFlaggedListings();
@@ -283,13 +322,11 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     try {
       setBroadcastsLoading(true);
 
-      // Load only open/confirmed (removed/dismissed are excluded)
       const { data: reportsData, error: reportsError } = await supabase
         .from('broadcast_reports')
         .select('*')
         .in('status', ['open', 'confirmed'])
         .order('created_at', { ascending: false });
-
       if (reportsError) throw reportsError;
 
       if (!reportsData || reportsData.length === 0) {
@@ -304,7 +341,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .from('broadcasts')
         .select('*')
         .in('"broadcastID"', broadcastIds);
-
       if (broadcastsError) throw broadcastsError;
 
       const ownerIds = [...new Set((broadcastsData || []).map((b) => b.ownerID))];
@@ -313,7 +349,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .from('users')
         .select('id, email')
         .in('id', ownerIds);
-
       if (usersError) throw usersError;
 
       const broadcastsMap = new Map();
@@ -393,10 +428,9 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .update({ status: 'dismissed', dismissed_at: now })
         .eq('broadcast_id', broadcastId)
         .in('status', ['open', 'confirmed']);
-
       if (error) throw error;
 
-      alert('Reports dismissed for this broadcast');
+      alert('Broadcast report(s) dismissed.');
       fetchFlaggedBroadcasts();
     } catch (error) {
       console.error('Error dismissing broadcast reports:', safeStringify(error));
@@ -415,7 +449,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .update({ status: 'confirmed', confirmed_at: now })
         .eq('broadcast_id', modalBroadcast.broadcast.broadcast_id)
         .eq('status', 'open');
-
       if (error) throw error;
 
       try {
@@ -429,7 +462,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         console.warn('Notify broadcast owner failed (non-fatal):', safeStringify(nerr));
       }
 
-      alert('Broadcast report(s) confirmed and owner has been notified.');
+      alert('Broadcast report confirmed and owner notified.');
       setModalBroadcast(null);
       setNotifyMessage('');
       fetchFlaggedBroadcasts();
@@ -452,10 +485,10 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .from('broadcast_reports')
         .update({ status: 'removed', dismissed_at: now })
         .eq('broadcast_id', modalBroadcast.broadcast.broadcast_id)
-        .in('status', ['open', 'confirmed', 'dismissed']); // cover any
+        .in('status', ['open', 'confirmed', 'dismissed']);
       if (repErr) throw repErr;
 
-      // 2) Soft-delete broadcast by setting status: 'removed'
+      // 2) Soft-delete broadcast
       const { error: bErr } = await supabase
         .from('broadcasts')
         .update({ status: 'removed', updated_at: now })
@@ -472,7 +505,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         console.warn('Notify broadcast owner failed (non-fatal):', safeStringify(nerr));
       }
 
-      alert('Broadcast removed, related reports marked as removed, and owner notified.');
+      alert('Broadcast deleted and owner notified.');
       setModalBroadcast(null);
       setNotifyMessage('');
       fetchFlaggedBroadcasts();
@@ -510,7 +543,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .from('users')
         .select('*')
         .order('created_at', { ascending: false });
-
       if (usersError) throw usersError;
 
       const { data: reportsData, error: repErr } = await supabase
@@ -555,7 +587,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   };
 
   const unsuspendedUsers = useMemo(
-    () => users.filter((u) => u.status !== 'suspended'),
+    () => users.filter((u) => u.status === 'active'),
     [users]
   );
 
@@ -586,7 +618,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
           suspended_until: endsAt.toISOString()
         })
         .eq('id', selectedUserToSuspend);
-
       if (error) throw error;
 
       alert(`User suspended for ${suspensionDays} day(s) successfully`);
@@ -605,7 +636,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         .from('users')
         .update({ status: 'active', suspension_reason: null, suspended_until: null })
         .eq('id', userId);
-
       if (error) throw error;
 
       alert('Suspension lifted successfully');
@@ -616,11 +646,14 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     }
   };
 
-  // ----------------------------------- Ban Users ----------------
+  // ----------------------------------- Ban / Unban Users ----------------
   const [banUsers, setBanUsers] = useState([]);
   const [banSelectedUser, setBanSelectedUser] = useState('');
   const [banReason, setBanReason] = useState('');
   const [banLoading, setBanLoading] = useState(true);
+
+  // Unban dropdown state
+  const [unbanSelectedUser, setUnbanSelectedUser] = useState('');
 
   const fetchUsersForBan = async () => {
     try {
@@ -628,9 +661,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
       const { data, error } = await supabase
         .from('users')
         .select('*')
-        .neq('status', 'banned')
         .order('created_at', { ascending: false });
-
       if (error) throw error;
 
       setBanUsers(data || []);
@@ -643,22 +674,53 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   };
 
   const handleBan = async () => {
-    if (!window.confirm('Permanently ban this user? This action cannot be undone.')) return;
+    if (!banSelectedUser || !banReason) return;
+    if (!window.confirm('Ban this user? This action cannot be undone.')) return;
     try {
+      // Set banned + clear suspension fields
       const { error } = await supabase
         .from('users')
-        .update({ status: 'banned', ban_reason: banReason, banned_at: new Date().toISOString() })
+        .update({
+          status: 'banned',
+          ban_reason: banReason,
+          banned_at: new Date().toISOString(),
+          suspension_reason: null,
+          suspended_until: null
+        })
         .eq('id', banSelectedUser);
-
       if (error) throw error;
 
-      alert('User banned permanently');
+      alert('User banned successfully');
       setBanSelectedUser('');
       setBanReason('');
       fetchUsersForBan();
+      fetchUsersWithFlagCounts();
     } catch (error) {
       console.error('Error banning user:', safeStringify(error));
       alert('Error banning user: ' + errMsg(error));
+    }
+  };
+
+  const handleUnban = async (userId) => {
+    if (!userId) return;
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({
+          status: 'active',
+          ban_reason: null,
+          banned_at: null
+        })
+        .eq('id', userId);
+      if (error) throw error;
+
+      alert('User unbanned successfully');
+      setUnbanSelectedUser('');
+      fetchUsersForBan();
+      fetchUsersWithFlagCounts();
+    } catch (error) {
+      console.error('Error unbanning user:', safeStringify(error));
+      alert('Error unbanning user: ' + errMsg(error));
     }
   };
 
@@ -693,6 +755,8 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   }
 
   const activeUsersForBan = banUsers.filter((u) => u.status !== 'banned');
+  const bannedUsers = banUsers.filter((u) => u.status === 'banned');
+  const selectedBannedUser = bannedUsers.find((u) => u.id === unbanSelectedUser);
 
   return (
     <div className="admin-page">
@@ -814,7 +878,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                                 setNotifyMessage(`Your post "${listing.title}" has been removed for policy violations.`);
                               }}
                             >
-                              Remove Post
+                              Delete Post
                             </Button>
                           </div>
 
@@ -823,7 +887,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                             size="small"
                             onClick={() => unflagListing(listing.listing_id)}
                           >
-                            Dismiss Reports
+                            Dismiss Flag
                           </Button>
                         </div>
                       </div>
@@ -902,7 +966,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                                 setNotifyMessage(`Your broadcast "${broadcast.title}" has been removed for policy violations.`);
                               }}
                             >
-                              Remove Broadcast
+                              Delete Broadcast
                             </Button>
                           </div>
 
@@ -911,7 +975,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                             size="small"
                             onClick={() => unflagBroadcast(broadcast.broadcast_id)}
                           >
-                            Dismiss Reports
+                            Dismiss Flag
                           </Button>
                         </div>
                       </div>
@@ -931,7 +995,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
               <div className="admin-section">
                 <div className="admin-section-header">
                   <h2>Suspend Users</h2>
-                  <p>Pick any user to temporarily suspend. Filter by minimum flag count for context.</p>
+                  <p>Suspend users that had violated terms of conditions.</p>
                 </div>
 
                 <div className="flag-overview">
@@ -952,7 +1016,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                     <ul className="flag-overview-list">
                       {usersByMinFlags.map((u) => (
                         <li key={u.id}>
-                          <strong>{u.email}</strong> — {u.flagged_count} flag(s)
+                          <strong>{u.email}</strong> — {u.flagged_count} flag(s) — <em>{u.status}</em>
                         </li>
                       ))}
                     </ul>
@@ -1029,7 +1093,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
               </div>
             ))}
 
-          {/* Ban */}
+          {/* Ban and Unban */}
           {activeTab === 'ban' &&
             (banLoading ? (
               <div className="admin-section">
@@ -1038,12 +1102,13 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
             ) : (
               <div className="admin-section">
                 <div className="admin-section-header">
-                  <h2>Permanently Ban Users</h2>
+                  <h2>Ban Users</h2>
                   <p className="warning-text">
-                    Use this for serious violations only. This action is permanent and cannot be undone.
+                    Use this for serious violations only.
                   </p>
                 </div>
 
+                {/* Ban a user */}
                 <div className="ban-form-container">
                   <Dropdown
                     label="Select User to Ban"
@@ -1060,7 +1125,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                     type="textarea"
                     value={banReason}
                     onChange={(e) => setBanReason(e.target.value)}
-                    placeholder="Reason for permanent ban..."
+                    placeholder="Reason for ban..."
                     rows={4}
                   />
                   <Button
@@ -1069,8 +1134,44 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                     disabled={!banSelectedUser || !banReason}
                     width="full"
                   >
-                    Permanently Ban User
+                    Ban User
                   </Button>
+                </div>
+
+                {/* Unban DROPDOWN */}
+                <div className="banned-users-list">
+                  <h3>Unban Users</h3>
+                  {bannedUsers.length === 0 ? (
+                    <div className="empty-state"><p>No banned users</p></div>
+                  ) : (
+                    <>
+                      <Dropdown
+                        label="Select Banned User"
+                        value={unbanSelectedUser}
+                        onChange={(e) => setUnbanSelectedUser(e.target.value)}
+                        options={bannedUsers.map((u) => ({
+                          value: u.id,
+                          label: `${u.email} - ${u.name} (${u.role})`
+                        }))}
+                        placeholder="Choose a banned user..."
+                      />
+                      {selectedBannedUser && (
+                        <div className="banned-user-details">
+                          <p><strong>Banned At:</strong> {selectedBannedUser.banned_at ? new Date(selectedBannedUser.banned_at).toLocaleString() : '-'}</p>
+                          <p><strong>Reason:</strong> {selectedBannedUser.ban_reason || '-'}</p>
+                        </div>
+                      )}
+                      <Button
+                        variant="secondary"
+                        size="small"
+                        onClick={() => handleUnban(unbanSelectedUser)}
+                        disabled={!unbanSelectedUser}
+                        width="full"
+                      >
+                        Unban Selected User
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
@@ -1082,7 +1183,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         <div className="modal-overlay">
           <div className="modal">
             <h3 className="modal-title">
-              {modalListing.type === 'confirm' ? 'Confirm Flag' : 'Remove Post'}
+              {modalListing.type === 'confirm' ? 'Confirm Flag' : 'Delete Post'}
             </h3>
 
             {modalListing.type === 'confirm' ? (
@@ -1115,7 +1216,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
             ) : (
               <>
                 <p className="modal-text">
-                  This will permanently remove the post from the platform and notify the listing owner.
+                  This will soft-delete the post (status <code>removed</code>) and mark its reports as <code>removed</code>.
                 </p>
                 <p className="warning-text">
                   <strong>Warning:</strong> This action cannot be undone.
@@ -1154,7 +1255,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                   ? 'Working…'
                   : modalListing.type === 'confirm'
                   ? 'Confirm Flag & Notify Owner'
-                  : 'Remove Post & Notify Owner'}
+                  : 'Delete Post & Notify Owner'}
               </Button>
               <Button
                 variant="cancel"
@@ -1175,7 +1276,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         <div className="modal-overlay">
           <div className="modal">
             <h3 className="modal-title">
-              {modalBroadcast.type === 'confirm' ? 'Confirm Broadcast Flag' : 'Remove Broadcast'}
+              {modalBroadcast.type === 'confirm' ? 'Confirm Broadcast Flag' : 'Delete Broadcast'}
             </h3>
 
             {modalBroadcast.type === 'confirm' ? (
@@ -1208,7 +1309,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
             ) : (
               <>
                 <p className="modal-text">
-                  This will permanently remove the broadcast from the platform and notify the broadcast owner.
+                  This will soft-delete the broadcast (status <code>removed</code>) and mark its reports as <code>removed</code>.
                 </p>
                 <p className="warning-text">
                   <strong>Warning:</strong> This action cannot be undone.
@@ -1247,7 +1348,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
                   ? 'Working…'
                   : modalBroadcast.type === 'confirm'
                   ? 'Confirm Flag & Notify Owner'
-                  : 'Remove Broadcast & Notify Owner'}
+                  : 'Delete Broadcast & Notify Owner'}
               </Button>
               <Button
                 variant="cancel"
