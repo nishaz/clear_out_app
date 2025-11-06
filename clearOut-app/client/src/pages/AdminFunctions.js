@@ -67,6 +67,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   const [flaggedListings, setFlaggedListings] = useState([]);
   const [flagsLoading, setFlagsLoading] = useState(true);
   const [modalListing, setModalListing] = useState(null);
+  const [modalBroadcast, setModalBroadcast] = useState(null);
   const [modalBusy, setModalBusy] = useState(false);
   const [notifyType, setNotifyType] = useState('warning');
   const [notifyMessage, setNotifyMessage] = useState('');
@@ -75,7 +76,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     try {
       setFlagsLoading(true);
 
-      // Get relevant reports
+      // Load only open/confirmed (removed/dismissed are excluded)
       const { data: reportsData, error: reportsError } = await supabase
         .from('reports')
         .select('*')
@@ -90,10 +91,8 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         return;
       }
 
-      // Collect listing ids
       const listingIds = [...new Set(reportsData.map((r) => r.listing_id))];
 
-      // Fetch listings by IDs
       const { data: listingsData, error: listingsError } = await supabase
         .from('listings')
         .select('*')
@@ -101,7 +100,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (listingsError) throw listingsError;
 
-      // Fetch listing owners
       const ownerIds = [...new Set((listingsData || []).map((l) => l.ownerID))];
 
       const { data: usersData, error: usersError } = await supabase
@@ -111,14 +109,12 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (usersError) throw usersError;
 
-      // Build lookup maps
       const listingsMap = new Map();
       (listingsData || []).forEach((l) => listingsMap.set(l.listingID, l));
 
       const usersMap = new Map();
       (usersData || []).forEach((u) => usersMap.set(u.id, { email: u.email, name: u.name }));
 
-      // Group reports by listing_id
       const map = new Map();
       for (const r of reportsData) {
         const key = r.listing_id;
@@ -205,7 +201,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
       setModalBusy(true);
       const now = new Date().toISOString();
 
-      // Confirm open reports for this listing
       const { error } = await supabase
         .from('reports')
         .update({ status: 'confirmed', confirmed_at: now })
@@ -214,7 +209,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (error) throw error;
 
-      // Best-effort notification (non-fatal)
       try {
         await reportService.notifyListingOwner(
           modalListing.listing.listing_id,
@@ -242,14 +236,22 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     if (!modalListing) return;
     try {
       setModalBusy(true);
+      const now = new Date().toISOString();
 
-      // Soft-delete listing by setting status: removed
-      const { error } = await supabase
+      // 1) Mark related reports as 'removed'
+      const { error: repErr } = await supabase
+        .from('reports')
+        .update({ status: 'removed', dismissed_at: now })
+        .eq('listing_id', modalListing.listing.listing_id)
+        .in('status', ['open', 'confirmed', 'dismissed']); // cover any
+      if (repErr) throw repErr;
+
+      // 2) Soft-delete listing by setting status: 'removed'
+      const { error: listErr } = await supabase
         .from('listings')
-        .update({ status: 'removed', updated_at: new Date().toISOString() })
+        .update({ status: 'removed', updated_at: now })
         .eq('"listingID"', modalListing.listing.listing_id);
-
-      if (error) throw error;
+      if (listErr) throw listErr;
 
       try {
         await reportService.notifyListingOwner(
@@ -261,7 +263,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         console.warn('Notify listing owner failed (non-fatal):', safeStringify(nerr));
       }
 
-      alert('Post removed and listing owner has been notified.');
+      alert('Post removed, related reports marked as removed, and owner notified.');
       setModalListing(null);
       setNotifyMessage('');
       fetchFlaggedListings();
@@ -276,12 +278,12 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   // --------------------------------------------- Manage Flagged Broadcasts ----------------------
   const [flaggedBroadcasts, setFlaggedBroadcasts] = useState([]);
   const [broadcastsLoading, setBroadcastsLoading] = useState(true);
-  const [modalBroadcast, setModalBroadcast] = useState(null);
 
   const fetchFlaggedBroadcasts = async () => {
     try {
       setBroadcastsLoading(true);
 
+      // Load only open/confirmed (removed/dismissed are excluded)
       const { data: reportsData, error: reportsError } = await supabase
         .from('broadcast_reports')
         .select('*')
@@ -296,7 +298,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         return;
       }
 
-      // Get broadcast ids and fetch broadcasts
       const broadcastIds = [...new Set(reportsData.map((r) => r.broadcast_id))];
 
       const { data: broadcastsData, error: broadcastsError } = await supabase
@@ -306,7 +307,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (broadcastsError) throw broadcastsError;
 
-      // Fetch owner emails
       const ownerIds = [...new Set((broadcastsData || []).map((b) => b.ownerID))];
 
       const { data: usersData, error: usersError } = await supabase
@@ -322,7 +322,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
       const usersMap = new Map();
       (usersData || []).forEach((u) => usersMap.set(u.id, u.email));
 
-      // Group reports by broadcast_id
       const map = new Map();
       for (const r of reportsData) {
         const key = r.broadcast_id;
@@ -446,14 +445,22 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     if (!modalBroadcast) return;
     try {
       setModalBusy(true);
+      const now = new Date().toISOString();
 
-      // Soft-delete broadcast by setting status: 'removed'
-      const { error } = await supabase
+      // 1) Mark related broadcast reports as 'removed'
+      const { error: repErr } = await supabase
+        .from('broadcast_reports')
+        .update({ status: 'removed', dismissed_at: now })
+        .eq('broadcast_id', modalBroadcast.broadcast.broadcast_id)
+        .in('status', ['open', 'confirmed', 'dismissed']); // cover any
+      if (repErr) throw repErr;
+
+      // 2) Soft-delete broadcast by setting status: 'removed'
+      const { error: bErr } = await supabase
         .from('broadcasts')
-        .update({ status: 'removed', updated_at: new Date().toISOString() })
+        .update({ status: 'removed', updated_at: now })
         .eq('"broadcastID"', modalBroadcast.broadcast.broadcast_id);
-
-      if (error) throw error;
+      if (bErr) throw bErr;
 
       try {
         await reportService.notifyBroadcastOwner(
@@ -465,7 +472,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
         console.warn('Notify broadcast owner failed (non-fatal):', safeStringify(nerr));
       }
 
-      alert('Broadcast removed and owner has been notified.');
+      alert('Broadcast removed, related reports marked as removed, and owner notified.');
       setModalBroadcast(null);
       setNotifyMessage('');
       fetchFlaggedBroadcasts();
@@ -499,7 +506,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     try {
       setSuspensionsLoading(true);
 
-      // Load all users
       const { data: usersData, error: usersError } = await supabase
         .from('users')
         .select('*')
@@ -507,17 +513,14 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (usersError) throw usersError;
 
-      // Load open/confirmed reports
       const { data: reportsData, error: repErr } = await supabase
         .from('reports')
         .select('listing_id')
         .in('status', ['open', 'confirmed']);
-
       if (repErr) throw repErr;
 
       const listingIds = [...new Set((reportsData ?? []).map((r) => r.listing_id))];
 
-      // Map listings -> ownerID
       let listingsForReports = [];
       if (listingIds.length) {
         const { data: ldata, error: lerr } = await supabase
@@ -530,7 +533,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       const ownerByListing = new Map(listingsForReports.map((l) => [l.listingID, l.ownerID]));
 
-      // Count flags by owner
       const countMap = new Map();
       (reportsData ?? []).forEach((r) => {
         const owner = ownerByListing.get(r.listing_id);
