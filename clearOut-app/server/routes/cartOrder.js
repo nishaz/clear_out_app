@@ -83,6 +83,88 @@ router.post('/cart/add', authenticateUser, async (req, res) => {
   }
 });
 
+// POST /marketplace/cart/remove - Remove item from cart
+router.post('/cart/remove', authenticateUser, async (req, res) => {
+  try {
+    const { listingID } = req.body;
+    const userId = req.user.id;
+
+    if (!listingID) {
+      return res.status(400).json({ error: 'Invalid listingID' });
+    }
+
+    const { data, error } = await supabase
+      .from('cart_items')
+      .delete()
+      .eq('user_id', userId)
+      .eq('listingID', listingID)
+      .select();
+
+    if (error) {
+      console.error('Error removing from cart:', error);
+      return res.status(500).json({ error: error.message });
+    }
+
+    res.json({ message: 'Item removed from cart', cartItem: data });
+  } catch (error) {
+    console.error('Remove from cart endpoint error:', error);
+    res.status(500).json({ error: 'Failed to remove item from cart' });
+  }
+});
+
+
+// POST /marketplace/cart/update - Update cart item quantity
+router.post('/cart/update', authenticateUser, async (req, res) => {
+  try {
+    const { listingID, quantity } = req.body;
+    const userId = req.user.id;
+
+    if (!listingID || quantity < 0) {
+      return res.status(400).json({ error: 'Invalid listingID or quantity' });
+    }
+
+    if (quantity <= 0) {
+      const { data, error } = await supabase
+        .from('cart_items')
+        .delete()
+        .eq('user_id', userId)
+        .eq('listingID', listingID)
+        .select();
+      if (error) throw error;
+      return res.json({ message: 'Item removed from cart', cartItem: data });
+    }
+
+    const { data: listing, error: listingError } = await supabase
+      .from('listings')
+      .select('*')
+      .eq('listingID', listingID)
+      .single();
+    if (listingError || !listing) {
+      return res.status(404).json({ error: 'Listing not found' });
+    }
+    if (listing.quantity < quantity) {
+      return res.status(400).json({ error: 'Insufficient stock' });
+    }
+
+    const { data, error } = await supabase
+      .from('cart_items')
+      .update({ quantity })
+      .eq('user_id', userId)
+      .eq('listingID', listingID)
+      .select();
+
+    if (error) {
+      console.error('Error updating cart:', error);
+      return res.status(500).json({ error: error.message });
+    }
+
+    res.json({ message: 'Cart updated', cartItem: data });
+  } catch (error) {
+    console.error('Update cart endpoint error:', error);
+    res.status(500).json({ error: 'Failed to update cart' });
+  }
+});
+
 // GET /marketplace/cart - Get user's cart
 router.get('/cart', authenticateUser, async (req, res) => {
   try {
