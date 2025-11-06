@@ -70,22 +70,83 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
     onNavigate('cart');
   };
 
+  const [formErrors, setFormErrors] = useState({});
+
+  const luhnCheck = (num) => {
+    const cleaned = num.replace(/\s+/g, '');
+    if (!/^[0-9]{13,19}$/.test(cleaned)) return false;
+    let sum = 0;
+    let shouldDouble = false;
+    for (let i = cleaned.length - 1; i >= 0; i--) {
+      let digit = parseInt(cleaned.charAt(i), 10);
+      if (shouldDouble) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
+      }
+      sum += digit;
+      shouldDouble = !shouldDouble;
+    }
+    return sum % 10 === 0;
+  };
+
+  const validateEmail = (email) => {
+    return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+  };
+
+  const validatePhone = (phone) => {
+    const cleaned = phone.replace(/[^0-9]/g, '');
+    return cleaned.length >= 7 && cleaned.length <= 15;
+  };
+
+  const validateExpiry = (expiry) => {
+    if (!/^[0-9]{2}\/[0-9]{2}$/.test(expiry)) return false;
+    const [mm, yy] = expiry.split('/').map(s => parseInt(s, 10));
+    if (mm < 1 || mm > 12) return false;
+    const current = new Date();
+    const fullYear = 2000 + yy;
+    // set to last millisecond of month
+    const expDate = new Date(fullYear, mm, 0, 23, 59, 59, 999);
+    return expDate >= current;
+  };
+
   const handleCompleteOrder = async (e) => {
     e.preventDefault();
-    
+
     try {
       setProcessing(true);
       setError(null);
-      
+      setFormErrors({});
+
       const token = localStorage.getItem('supabase_token');
-      console.log('Token exists:', !!token);
       if (!token) {
         setError('Please login to complete order');
+        setProcessing(false);
         return;
       }
 
-      if (!formData.cardNumber || !formData.cardExpiry || !formData.cardCVC || !formData.cardName) {
-        setError('Please fill in all card details');
+      // Basic required checks
+      const errors = {};
+      if (!formData.email) errors.email = 'Email is required';
+      else if (!validateEmail(formData.email)) errors.email = 'Invalid email address';
+
+      if (!formData.phone) errors.phone = 'Phone number is required';
+      else if (!validatePhone(formData.phone)) errors.phone = 'Invalid phone number';
+
+      if (!formData.cardName) errors.cardName = 'Name on card is required';
+
+      if (!formData.cardNumber) errors.cardNumber = 'Card number is required';
+      else if (!luhnCheck(formData.cardNumber)) errors.cardNumber = 'Invalid card number';
+
+      if (!formData.cardExpiry) errors.cardExpiry = 'Expiry date is required';
+      else if (!validateExpiry(formData.cardExpiry)) errors.cardExpiry = 'Expiry date is invalid or in the past';
+
+      if (!formData.cardCVC) errors.cardCVC = 'CVC is required';
+      else if (!/^[0-9]{3}$/.test(formData.cardCVC)) errors.cardCVC = 'CVC must be 3 digits';
+
+      if (Object.keys(errors).length > 0) {
+        setFormErrors(errors);
+        setError('Please fix the errors in the form');
+        setProcessing(false);
         return;
       }
 
@@ -105,7 +166,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
       console.log('Attempting checkout...');
       const orderResult = await cartOrderService.checkout(token);
       console.log('Checkout result:', orderResult);
-      
+
       if (paymentResult.success && orderResult.orders) {
         setPaymentSuccess(true);
         setTimeout(() => {
@@ -164,6 +225,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                     onChange={handleInputChange('email')}
                     required
                     className="form-field"
+                    error={formErrors.email}
                   />
                   <Input
                     label="Phone Number"
@@ -173,6 +235,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                     onChange={handleInputChange('phone')}
                     required
                     className="form-field"
+                    error={formErrors.phone}
                   />
                 </div>
               </section>
@@ -196,6 +259,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                     onChange={(e) => setFormData(prev => ({ ...prev, cardNumber: formatCardNumber(e.target.value) }))}
                     required
                     maxLength={19}
+                    error={formErrors.cardNumber}
                   />
                   
                   <Input
@@ -205,6 +269,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                     value={formData.cardName}
                     onChange={(e) => setFormData(prev => ({ ...prev, cardName: e.target.value }))}
                     required
+                    error={formErrors.cardName}
                   />
                   
                   <div className="form-row">
@@ -216,6 +281,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                       onChange={(e) => setFormData(prev => ({ ...prev, cardExpiry: formatExpiry(e.target.value) }))}
                       required
                       maxLength={5}
+                      error={formErrors.cardExpiry}
                     />
                     <Input
                       label="CVC"
@@ -225,6 +291,7 @@ const Checkout = ({ onLogout, onNavigate, checkoutData }) => {
                       onChange={(e) => setFormData(prev => ({ ...prev, cardCVC: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
                       required
                       maxLength={3}
+                      error={formErrors.cardCVC}
                     />
                   </div>
                 </div>

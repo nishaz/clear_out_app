@@ -1,20 +1,21 @@
 import React from 'react';
 import './Input.css';
 
-const Input = ({ 
-  label, 
-  type = 'text', 
-  placeholder, 
-  value, 
-  onChange, 
-  required = false, 
+const Input = ({
+  label,
+  type = 'text',
+  placeholder,
+  value,
+  onChange,
+  required = false,
   className = '',
   rows,
-  ...props 
+  error,
+  ...props
 }) => {
   const isTextarea = type === 'textarea';
   const Component = isTextarea ? 'textarea' : 'input';
-  
+
   return (
     <div className={`input-group ${className}`}>
       {label && (
@@ -27,10 +28,11 @@ const Input = ({
         placeholder={placeholder}
         value={value}
         onChange={onChange}
-        className={`form-input ${isTextarea ? 'textarea' : ''}`}
+        className={`form-input ${isTextarea ? 'textarea' : ''} ${error ? 'has-error' : ''}`}
         rows={isTextarea ? rows || 4 : undefined}
         {...props}
       />
+      {error && <div className="input-error">{error}</div>}
     </div>
   );
 };

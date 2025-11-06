@@ -10,6 +10,7 @@ const Profile = ({ onLogout, onNavigate, user }) => {
   const [profileUser, setProfileUser] = useState(user);
   const [loading, setLoading] = useState(!user);
   const [orders, setOrders] = useState([]);
+  const [myBroadcasts, setMyBroadcasts] = useState([]);
   const [showEditModal, setShowEditModal] = useState(false);
   const [form, setForm] = useState({ name: '', address: '', email: '', currentPassword: '', newPassword: '', confirmPassword: '' });
   const [saving, setSaving] = useState(false);
@@ -50,6 +51,29 @@ const Profile = ({ onLogout, onNavigate, user }) => {
     if (profileUser) fetchOrders();
   }, [profileUser]);
 
+  // Fetch broadcasts for this user
+  useEffect(() => {
+    const fetchBroadcasts = async () => {
+      try {
+        const token = localStorage.getItem('supabase_token');
+        if (!token) return;
+        const response = await fetch('http://localhost:5000/broadcasts/my-broadcasts', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!response.ok) {
+          console.warn('Failed to fetch broadcasts', response.status);
+          return;
+        }
+        const data = await response.json();
+        setMyBroadcasts(data.broadcasts || []);
+      } catch (err) {
+        console.error('Failed to fetch broadcasts:', err);
+      }
+    };
+
+    if (profileUser) fetchBroadcasts();
+  }, [profileUser]);
+
   const handleOpenEdit = () => {
     setForm({
       name: profileUser.name || '',
@@ -69,8 +93,8 @@ const Profile = ({ onLogout, onNavigate, user }) => {
       setSaving(true);
       // validate confirm password
       if (form.newPassword) {
-        if (form.newPassword.length < 6) {
-          alert('New password must be at least 6 characters');
+        if (form.newPassword.length < 8) {
+          alert('New password must be at least 8 characters');
           setSaving(false);
           return;
         }
@@ -140,7 +164,7 @@ const Profile = ({ onLogout, onNavigate, user }) => {
     stats: {
       itemsPurchased: orders.length || 0,
       //itemsListed: profileUser.myListings ? profileUser.myListings.length : 0,
-      eventsBroadcasted: profileUser.myBroadcasts ? profileUser.myBroadcasts.length : 0,
+      eventsBroadcasted: myBroadcasts ? myBroadcasts.length : 0,
       memberSince: profileUser.created_at || 'Unknown'
     }
   };
@@ -234,6 +258,35 @@ const Profile = ({ onLogout, onNavigate, user }) => {
                 </div>
               </div>
             </div>
+
+            <div className="history-content">
+              <div className="history-header">
+                <h3 className="history-title">My Broadcasts</h3>
+                <p className="history-subtitle">Events you have broadcasted</p>
+              </div>
+
+              <div className="broadcast-history">
+                {myBroadcasts.length > 0 ? (
+                  myBroadcasts.map(b => (
+                    <div key={b.broadcastID || b.id} className="history-item">
+                      <div className="order-details">
+                        <h4 className="order-title">{b.title}</h4>
+                        <p className="order-seller">Status: {b.status || 'Unknown'}</p>
+                        <p className="order-price">{b.address || ''}</p>
+                      </div>
+                      <div className="order-status">
+                        <p className="order-date">{b.startDate ? new Date(b.startDate).toLocaleString() : 'Unknown'}</p>
+                        <p className="order-seller">Ends: {b.endDate ? new Date(b.endDate).toLocaleString() : 'Unknown'}</p>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="no-orders">
+                    <p>No broadcasts found.</p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </main>
@@ -252,10 +305,10 @@ const Profile = ({ onLogout, onNavigate, user }) => {
               <Input label="Email (optional)" value={form.email} onChange={handleChange('email')} />
             </div>
             <div className="form-row">
-              <Input label="New Password (optional)" type="password" value={form.newPassword} onChange={handleChange('newPassword')} />
+              <Input label="New Password (optional)" type="password" value={form.newPassword} onChange={handleChange('newPassword')} minLength={8} />
             </div>
             <div className="form-row">
-              <Input label="Confirm New Password" type="password" value={form.confirmPassword} onChange={handleChange('confirmPassword')} />
+              <Input label="Confirm New Password" type="password" value={form.confirmPassword} onChange={handleChange('confirmPassword')} minLength={8} />
             </div>
 
             <div className="modal-actions">

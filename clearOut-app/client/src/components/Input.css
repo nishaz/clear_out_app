@@ -73,8 +73,20 @@
     font-size: 14px;
     padding: 8px 10px;
   }
-  
+
   .form-input.textarea {
     min-height: 70px;
   }
+}
+
+/* Error state */
+.input-error {
+  color: #DC2626;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.form-input.has-error, .form-input.has-error:focus {
+  border-color: #DC2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.08);
 }

@@ -90,8 +90,8 @@ const LoginPage = ({ onLogin, onRegister }) => {
       setError('Please enter a valid email address');
       return;
     }
-    if (regPassword.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (regPassword.length < 8) {
+      setError('Password must be at least 8 characters long');
       return;
     }
     if (regPassword !== regConfirmPassword) {
@@ -277,6 +277,7 @@ const LoginPage = ({ onLogin, onRegister }) => {
                   value={regPassword}
                   onChange={(e) => setRegPassword(e.target.value)}
                   required
+                  minLength={8}
                 />
               </div>
             </div>
@@ -291,6 +292,7 @@ const LoginPage = ({ onLogin, onRegister }) => {
                   value={regConfirmPassword}
                   onChange={(e) => setRegConfirmPassword(e.target.value)}
                   required
+                  minLength={8}
                 />
               </div>
             </div>
@@ -349,6 +351,7 @@ const LoginPage = ({ onLogin, onRegister }) => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
+                  minLength={8}
                 />
                 <button
                   type="button"
