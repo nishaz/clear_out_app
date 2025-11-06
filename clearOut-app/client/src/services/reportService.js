@@ -130,11 +130,11 @@ export const reportService = {
       await Promise.all(notificationPromises);
     } catch (error) {
       console.error('Error notifying admins:', error);
-      // Don't throw error here - we don't want report submission to fail because of notification
+      // No throw error
     }
   },
 
-  // Notify admins about new broadcast report (NEW FUNCTION)
+  // Notify admins about new broadcast report
   notifyAdminsAboutBroadcastReport: async (broadcastId, reason) => {
     try {
       // Get broadcast details to include in notification
@@ -277,4 +277,3 @@ export const reportService = {
     }
   }
 };
-

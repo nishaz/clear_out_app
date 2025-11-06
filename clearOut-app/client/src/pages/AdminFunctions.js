@@ -44,7 +44,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     }
   };
 
-  // ---------------- Manage Flagged Posts ----------------
+  // ------------------------------- Manage Flagged Posts ------------------------------
   const [flaggedListings, setFlaggedListings] = useState([]);
   const [flagsLoading, setFlagsLoading] = useState(true);
   const [modalListing, setModalListing] = useState(null);
@@ -200,7 +200,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (error) throw error;
 
-      // Send notification to listing owner ONLY - admins don't get notified
+      // Send notification to listing owner 
       await reportService.notifyListingOwner(
         modalListing.listing.listing_id, 
         'confirmed',
@@ -251,7 +251,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     }
   };
 
-  // ---------------- Manage Flagged Broadcasts ----------------
+  // ---------------------------------- Manage Flagged Broadcasts ---------------------------------------
   const [flaggedBroadcasts, setFlaggedBroadcasts] = useState([]);
   const [broadcastsLoading, setBroadcastsLoading] = useState(true);
   const [modalBroadcast, setModalBroadcast] = useState(null);
@@ -260,7 +260,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     try {
       setBroadcastsLoading(true);
 
-      // Get broadcast reports - NO JOINS, just simple select
+      // Get broadcast reports
       const { data: reportsData, error: reportsError } = await supabase
         .from('broadcast_reports')
         .select('*')
@@ -405,7 +405,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (error) throw error;
 
-      // Send notification to broadcast owner ONLY - admins don't get notified
+      // Send notification to broadcast owner 
       await reportService.notifyListingOwner(
         modalBroadcast.broadcast.broadcast_id, 
         'confirmed',
@@ -437,7 +437,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
 
       if (error) throw error;
 
-      // Send notification to broadcast owner ONLY - admins don't get notified
+      // Send notification to broadcast owner
       await reportService.notifyListingOwner(
         modalBroadcast.broadcast.broadcast_id, 
         'removed',
@@ -456,7 +456,7 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
     }
   };
 
-  // ---------------- Manage Suspensions ----------------
+  // ---------------- Manage Suspensions ------------------------------------------
   const [users, setUsers] = useState([]);
   const [suspensionsLoading, setSuspensionsLoading] = useState(true);
   const [selectedUserToSuspend, setSelectedUserToSuspend] = useState('');
