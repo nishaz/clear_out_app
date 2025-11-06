@@ -1,9 +1,9 @@
-import React, { use, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import '../styles/LoginPage.css';
-import {authService} from '../services/authService';
+import { authService } from '../services/authService';
 
 const LoginPage = ({ onLogin, onRegister }) => {
-  //Login states
+  // Login states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -22,7 +22,19 @@ const LoginPage = ({ onLogin, onRegister }) => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Handle login
+  // Check for suspension message on component mount
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const message = urlParams.get('message');
+    
+    if (message === 'suspended') {
+      setError('Your account has been suspended. Please contact support for assistance.');
+    } else if (message === 'banned') {
+      setError('Your account has been banned. Please contact support for more information.');
+    }
+  }, []);
+
+  // Handle login with enhanced suspension handling
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -30,34 +42,38 @@ const LoginPage = ({ onLogin, onRegister }) => {
     setIsLoading(true);
 
     try {
-    console.log('Attempting login with:', { email, password });
-    const result = await authService.login(email, password);
-    console.log('Login result:', result);
-    
-    // Store session and user data
-    if (result.session && result.session.access_token) {
-      localStorage.setItem('supabase_token', result.session.access_token);
-      console.log('Token stored:', result.session.access_token.substring(0, 20) + '...');
-    } else {
-      console.log('No session in login response');
+      console.log('Attempting login with:', { email, password });
+      const result = await authService.login(email, password);
+      console.log('Login result:', result);
+      
+      // Store session and user data
+      if (result.session && result.session.access_token) {
+        localStorage.setItem('supabase_token', result.session.access_token);
+        console.log('Token stored:', result.session.access_token.substring(0, 20) + '...');
+      } else {
+        console.log('No session in login response');
+      }
+      
+      if (result.user) {
+        localStorage.setItem('user', JSON.stringify(result.user));
+        console.log('User stored:', result.user);
+        
+        // Start watching for suspensions
+        authService.startSuspensionWatcher();
+        
+        onLogin(result.user);
+      } else {
+        console.log('No user in login response');
+        setError('Login failed - no user data returned');
+      }
+      
+    } catch (error) {
+      console.log('Login error:', error.message);
+      setError(error.message);
+    } finally {
+      setIsLoading(false);
     }
-    
-    if (result.user) {
-      localStorage.setItem('user', JSON.stringify(result.user));
-      console.log('User stored:', result.user);
-      onLogin(result.user);
-    } else {
-      console.log('No user in login response');
-      setError('Login failed - no user data returned');
-    }
-    
-  } catch (error) {
-    console.log('Login error:', error.message);
-    setError(error.message);
-  } finally {
-    setIsLoading(false);
-  }
-};
+  };
 
   // Handle registration
   const handleRegisterSubmit = async (e) => {
@@ -89,14 +105,14 @@ const LoginPage = ({ onLogin, onRegister }) => {
       const result = await authService.register(regEmail, regPassword, regName, regAddress);
       console.log('Registration result:', result);
     
-    if (result.user) {
-      console.log('User registered successfully:', result.user);
-      setSuccess('Registration successful! Please sign in with your new account.');
-      switchToLogin();
-      setIsRegisterMode(false); // Switch back to login form
-    } else {
-      setError('Registration failed - no user data returned');
-    }
+      if (result.user) {
+        console.log('User registered successfully:', result.user);
+        setSuccess('Registration successful! Please sign in with your new account.');
+        switchToLogin();
+        setIsRegisterMode(false); // Switch back to login form
+      } else {
+        setError('Registration failed - no user data returned');
+      }
     
     } catch (error) {
       console.log('Registration error:', error);
@@ -114,6 +130,7 @@ const LoginPage = ({ onLogin, onRegister }) => {
     setEmail('');
     setPassword('');
   };
+  
   const switchToLogin = () => {
     setIsRegisterMode(false);
     setError('');
