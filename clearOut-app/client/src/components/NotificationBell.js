@@ -8,8 +8,6 @@ const NotificationBell = ({ user }) => {
   const [loading, setLoading] = useState(false);
   const ref = useRef();
 
-  const isAdmin = user?.role === 'admin';
-
   useEffect(() => {
     const handleOutside = (e) => {
       if (ref.current && !ref.current.contains(e.target)) setOpen(false);
@@ -27,23 +25,7 @@ const NotificationBell = ({ user }) => {
     try {
       setLoading(true);
       const data = await api.get('/notifications');
-      
-      // Filter notifications based on user role
-      let filteredNotifications = data.notifications || [];
-      
-      if (isAdmin) {
-        // Admins only see admin-specific notifications (new reports)
-        filteredNotifications = filteredNotifications.filter(notification => 
-          notification.is_admin_notification === true
-        );
-      } else {
-        // Regular users only see their own user notifications
-        filteredNotifications = filteredNotifications.filter(notification => 
-          notification.is_admin_notification !== true
-        );
-      }
-      
-      setNotifications(filteredNotifications);
+      setNotifications(data.notifications || []);
     } catch (e) {
       console.error('Failed to load notifications', e);
     } finally {
