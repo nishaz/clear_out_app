@@ -53,118 +53,118 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
   const [notifyMessage, setNotifyMessage] = useState('');
 
   const fetchFlaggedListings = async () => {
-  try {
-    setFlagsLoading(true);
+    try {
+      setFlagsLoading(true);
 
-    // First, get all reports
-    const { data: reportsData, error: reportsError } = await supabase
-      .from('reports')
-      .select('*')
-      .in('status', ['open', 'confirmed'])
-      .order('created_at', { ascending: false });
+      // First, get all reports
+      const { data: reportsData, error: reportsError } = await supabase
+        .from('reports')
+        .select('*')
+        .in('status', ['open', 'confirmed'])
+        .order('created_at', { ascending: false });
 
-    if (reportsError) throw reportsError;
+      if (reportsError) throw reportsError;
 
-    if (!reportsData || reportsData.length === 0) {
-      setFlaggedListings([]);
-      setFlagsLoading(false);
-      return;
-    }
-
-    // Get listing IDs from reports
-    const listingIds = [...new Set(reportsData.map(r => r.listing_id))];
-
-    // Get listing details - separate query
-    const { data: listingsData, error: listingsError } = await supabase
-      .from('listings')
-      .select('*')
-      .in('"listingID"', listingIds);
-
-    if (listingsError) throw listingsError;
-
-    // Get owner IDs from listings to fetch user emails
-    const ownerIds = [...new Set(listingsData.map(l => l.ownerID))];
-
-    // Get user details for listing owners
-    const { data: usersData, error: usersError } = await supabase
-      .from('users')
-      .select('id, email, name')
-      .in('id', ownerIds);
-
-    if (usersError) throw usersError;
-
-    // Create maps for easy lookup
-    const listingsMap = new Map();
-    (listingsData || []).forEach(l => {
-      listingsMap.set(l.listingID, l);
-    });
-
-    const usersMap = new Map();
-    (usersData || []).forEach(u => {
-      usersMap.set(u.id, { email: u.email, name: u.name });
-    });
-
-    // Group reports by listing_id
-    const map = new Map();
-    for (const r of reportsData) {
-      const key = r.listing_id;
-      const rawListing = listingsMap.get(r.listing_id) || {};
-      const listingTitle = rawListing.title || '(Untitled)';
-      const listingDesc = rawListing.description || '';
-      const listingOwnerId = rawListing.ownerID || 'Unknown';
-      const ownerInfo = usersMap.get(listingOwnerId) || { email: 'Unknown', name: 'Unknown' };
-
-      if (!map.has(key)) {
-        map.set(key, {
-          id: r.listing_id,
-          listing_id: r.listing_id,
-          owner_id: listingOwnerId,
-          user_email: ownerInfo.email,
-          user_name: ownerInfo.name,
-          raw_listing: rawListing,
-          title: listingTitle,
-          description: listingDesc,
-          reports: [],
-          reports_count: 0,
-          latest_reason: r.reason,
-          first_reported_at: r.created_at,
-          last_reported_at: r.created_at,
-          any_confirmed: r.status === 'confirmed',
-          latest_confirmed_at: r.status === 'confirmed' ? r.created_at : null,
-        });
+      if (!reportsData || reportsData.length === 0) {
+        setFlaggedListings([]);
+        setFlagsLoading(false);
+        return;
       }
 
-      const bucket = map.get(key);
-      bucket.reports.push(r);
-      bucket.reports_count += 1;
+      // Get listing IDs from reports
+      const listingIds = [...new Set(reportsData.map(r => r.listing_id))];
 
-      if (new Date(r.created_at) > new Date(bucket.last_reported_at)) {
-        bucket.last_reported_at = r.created_at;
-        bucket.latest_reason = r.reason;
-      }
-      if (new Date(r.created_at) < new Date(bucket.first_reported_at)) {
-        bucket.first_reported_at = r.created_at;
-      }
-      if (r.status === 'confirmed') {
-        bucket.any_confirmed = true;
-        if (!bucket.latest_confirmed_at || new Date(r.created_at) > new Date(bucket.latest_confirmed_at)) {
-          bucket.latest_confirmed_at = r.created_at;
+      // Get listing details - separate query
+      const { data: listingsData, error: listingsError } = await supabase
+        .from('listings')
+        .select('*')
+        .in('"listingID"', listingIds);
+
+      if (listingsError) throw listingsError;
+
+      // Get owner IDs from listings to fetch user emails
+      const ownerIds = [...new Set(listingsData.map(l => l.ownerID))];
+
+      // Get user details for listing owners
+      const { data: usersData, error: usersError } = await supabase
+        .from('users')
+        .select('id, email, name')
+        .in('id', ownerIds);
+
+      if (usersError) throw usersError;
+
+      // Create maps for easy lookup
+      const listingsMap = new Map();
+      (listingsData || []).forEach(l => {
+        listingsMap.set(l.listingID, l);
+      });
+
+      const usersMap = new Map();
+      (usersData || []).forEach(u => {
+        usersMap.set(u.id, { email: u.email, name: u.name });
+      });
+
+      // Group reports by listing_id
+      const map = new Map();
+      for (const r of reportsData) {
+        const key = r.listing_id;
+        const rawListing = listingsMap.get(r.listing_id) || {};
+        const listingTitle = rawListing.title || '(Untitled)';
+        const listingDesc = rawListing.description || '';
+        const listingOwnerId = rawListing.ownerID || 'Unknown';
+        const ownerInfo = usersMap.get(listingOwnerId) || { email: 'Unknown', name: 'Unknown' };
+
+        if (!map.has(key)) {
+          map.set(key, {
+            id: r.listing_id,
+            listing_id: r.listing_id,
+            owner_id: listingOwnerId,
+            user_email: ownerInfo.email,
+            user_name: ownerInfo.name,
+            raw_listing: rawListing,
+            title: listingTitle,
+            description: listingDesc,
+            reports: [],
+            reports_count: 0,
+            latest_reason: r.reason,
+            first_reported_at: r.created_at,
+            last_reported_at: r.created_at,
+            any_confirmed: r.status === 'confirmed',
+            latest_confirmed_at: r.status === 'confirmed' ? r.created_at : null,
+          });
+        }
+
+        const bucket = map.get(key);
+        bucket.reports.push(r);
+        bucket.reports_count += 1;
+
+        if (new Date(r.created_at) > new Date(bucket.last_reported_at)) {
+          bucket.last_reported_at = r.created_at;
+          bucket.latest_reason = r.reason;
+        }
+        if (new Date(r.created_at) < new Date(bucket.first_reported_at)) {
+          bucket.first_reported_at = r.created_at;
+        }
+        if (r.status === 'confirmed') {
+          bucket.any_confirmed = true;
+          if (!bucket.latest_confirmed_at || new Date(r.created_at) > new Date(bucket.latest_confirmed_at)) {
+            bucket.latest_confirmed_at = r.created_at;
+          }
         }
       }
+
+      const grouped = Array.from(map.values()).sort(
+        (a, b) => new Date(b.last_reported_at) - new Date(a.last_reported_at)
+      );
+
+      setFlaggedListings(grouped);
+    } catch (error) {
+      console.error('Error fetching flagged reports:', error);
+      alert('Error loading flagged reports: ' + error.message);
+    } finally {
+      setFlagsLoading(false);
     }
-
-    const grouped = Array.from(map.values()).sort(
-      (a, b) => new Date(b.last_reported_at) - new Date(a.last_reported_at)
-    );
-
-    setFlaggedListings(grouped);
-  } catch (error) {
-    console.error('Error fetching flagged reports:', error);
-    alert('Error loading flagged reports: ' + error.message);
-  } finally {
-    setFlagsLoading(false);
-  }
-};
+  };
 
   const unflagListing = async (listingId) => {
     try {
@@ -834,7 +834,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
             {modalListing.type === 'confirm' ? (
               <>
                 <p className="modal-text">This will mark the report(s) for this post as <b>confirmed</b> and notify the listing owner.</p>
-                <p className="info-text"><strong>Note:</strong> Only the listing owner will be notified. Admins will not receive notifications about this action.</p>
                 <div className="notify-user-section">
                   <h4>Custom Notification Message (Optional)</h4>
                   <Dropdown label="Notification Type" value={notifyType} onChange={(e) => setNotifyType(e.target.value)} options={[{ value: 'warning', label: 'Warning' }, { value: 'violation', label: 'Policy Violation' }, { value: 'removal', label: 'Content Removal' }]} />
@@ -845,7 +844,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
               <>
                 <p className="modal-text">This will permanently remove the post from the platform and notify the listing owner.</p>
                 <p className="warning-text"><strong>Warning:</strong> This action cannot be undone.</p>
-                <p className="info-text"><strong>Note:</strong> Only the listing owner will be notified. Admins will not receive notifications about this action.</p>
                 <div className="notify-user-section">
                   <h4>Custom Notification Message (Optional)</h4>
                   <Dropdown label="Notification Type" value={notifyType} onChange={(e) => setNotifyType(e.target.value)} options={[{ value: 'warning', label: 'Warning' }, { value: 'violation', label: 'Policy Violation' }, { value: 'removal', label: 'Content Removal' }]} />
@@ -871,7 +869,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
             {modalBroadcast.type === 'confirm' ? (
               <>
                 <p className="modal-text">This will mark the report(s) for this broadcast as <b>confirmed</b> and notify the broadcast owner.</p>
-                <p className="info-text"><strong>Note:</strong> Only the broadcast owner will be notified. Admins will not receive notifications about this action.</p>
                 <div className="notify-user-section">
                   <h4>Custom Notification Message (Optional)</h4>
                   <Dropdown label="Notification Type" value={notifyType} onChange={(e) => setNotifyType(e.target.value)} options={[{ value: 'warning', label: 'Warning' }, { value: 'violation', label: 'Policy Violation' }, { value: 'removal', label: 'Content Removal' }]} />
@@ -882,7 +879,6 @@ const AdminFunctions = ({ onLogout, onNavigate, user }) => {
               <>
                 <p className="modal-text">This will permanently remove the broadcast from the platform and notify the broadcast owner.</p>
                 <p className="warning-text"><strong>Warning:</strong> This action cannot be undone.</p>
-                <p className="info-text"><strong>Note:</strong> Only the broadcast owner will be notified. Admins will not receive notifications about this action.</p>
                 <div className="notify-user-section">
                   <h4>Custom Notification Message (Optional)</h4>
                   <Dropdown label="Notification Type" value={notifyType} onChange={(e) => setNotifyType(e.target.value)} options={[{ value: 'warning', label: 'Warning' }, { value: 'violation', label: 'Policy Violation' }, { value: 'removal', label: 'Content Removal' }]} />
