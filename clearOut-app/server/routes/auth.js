@@ -380,41 +380,35 @@ router.post('/update-profile', async (req, res) => {
   }
 });
 
-// Update password with suspension check
+// Update password
 router.post('/update-password', async (req, res) => {
   try {
     const token = req.headers.authorization?.replace('Bearer ', '');
     if (!token) return res.status(401).json({ error: 'No token' });
 
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-    if (error || !user) return res.status(401).json({ error: 'Invalid token' });
-
-    // Check if user is suspended or banned
-    const { data: userStatus, error: statusError } = await supabase
-      .from('users')
-      .select('status')
-      .eq('id', user.id)
-      .single();
-
-    if (statusError) throw statusError;
-    
-    if (userStatus.status === 'suspended' || userStatus.status === 'banned') {
-      return res.status(403).json({ 
-        error: `Your account has been ${userStatus.status}. Password updates are not allowed.` 
-      });
-    }
-
     const { newPassword } = req.body;
+    
     if (!newPassword) return res.status(400).json({ error: 'Missing newPassword' });
-
-    // Use admin API to force-reset user's password
-    const { data: authUpdate, error: authErr } = await supabase.auth.admin.updateUserById(user.id, { password: newPassword });
-    if (authErr) {
-      console.error('Password update error:', authErr);
-      return res.status(500).json({ error: authErr.message || 'Failed to update password' });
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
 
-    res.json({ success: true, message: 'Password updated' });
+    // Use the main supabase client with the token in the options
+    const { data, error } = await supabase.auth.updateUser(
+      { password: newPassword },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+
+    if (error) {
+      console.error('Password update error:', error);
+      return res.status(500).json({ error: error.message || 'Failed to update password' });
+    }
+
+    res.json({ success: true, message: 'Password updated successfully' });
   } catch (error) {
     console.error('Update password error:', error);
     res.status(500).json({ error: error.message });
